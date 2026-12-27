@@ -23,7 +23,6 @@ import net.multiforge.core.MultiForgeConfig;
 import net.multiforge.core.compute.ComputeBackend;
 import net.multiforge.core.compute.JavaParallelBackend;
 import net.multiforge.core.metrics.TickMetrics;
-import net.multiforge.core.region.AdaptiveRegionTree;
 import net.multiforge.core.scheduler.AdaptiveTickExecutor;
 import org.apache.logging.log4j.LogManager;
 import org.apache.logging.log4j.Logger;
@@ -41,7 +40,6 @@ public final class MultiForgeEngine {
 
     private final MultiForgeConfig config;
     private final TickMetrics metrics;
-    private final AdaptiveRegionTree regionTree;
     private final AdaptiveTickExecutor executor;
     private final ComputeBackend computeBackend;
 
@@ -61,15 +59,14 @@ public final class MultiForgeEngine {
     private MultiForgeEngine() {
         this.config = MultiForgeConfig.loadOrCreate(CONFIG_PATH);
         this.metrics = new TickMetrics();
-        this.regionTree = new AdaptiveRegionTree(this.config);
-        this.executor = new AdaptiveTickExecutor(this.config, this.regionTree, this.metrics);
+        this.executor = new AdaptiveTickExecutor(this.config, this.metrics);
         this.computeBackend = loadBackend();
         LOGGER.info(
-            "[MultiForge] v{} initialized | Java={} | Regions={} (max={}) | ComputeThreads={} | BgThreads={} | Backend={} | RegionEntities={} | ParallelExplosions={}",
+            "[MultiForge] v{} initialized | Java={} | ZoneThreads={} | ZoneChunks={} | ComputeThreads={} | BgThreads={} | Backend={} | RegionEntities={} | ParallelExplosions={}",
             VERSION,
             System.getProperty("java.version"),
-            this.config.initialRegions,
-            this.config.effectiveMaxRegions(),
+            this.config.effectiveZoneThreads(),
+            this.config.zoneChunks,
             this.config.effectiveComputeThreads(),
             this.config.effectiveBackgroundThreads(),
             this.computeBackend.name(),
@@ -98,11 +95,10 @@ public final class MultiForgeEngine {
         synchronized (MultiForgeEngine.class) {
             MultiForgeEngine inst = INSTANCE;
             if (inst != null) {
-                LOGGER.info("[MultiForge] Shutting down worker pools (ticks={}, parallelEntities={}, parallelExplosions={}, chunkFastPathHits={}, workerErrors={})",
+                LOGGER.info("[MultiForge] Shutting down worker pools (ticks={}, parallelEntities={}, parallelExplosions={}, workerErrors={})",
                     inst.metrics.snapshot().totalTicks,
                     inst.metrics.getParallelEntityTicks(),
                     inst.metrics.getParallelExplosions(),
-                    inst.metrics.getChunkFastPathHits(),
                     inst.metrics.getWorkerErrors());
                 inst.executor.close();
                 inst.computeBackend.close();
@@ -139,7 +135,13 @@ public final class MultiForgeEngine {
         if (entity instanceof TNTEntity) {
             return ((TNTEntity) entity).func_184536_l() > 2 && !isDenylisted(entity);
         }
-        boolean safeType = (entity instanceof ItemEntity) || (entity instanceof ExperienceOrbEntity);
+        ResourceLocation id = entity.func_200600_R().getRegistryName();
+        // Another mod's entity may touch anything at all, so it stays on the server thread.
+        if (id == null || !"minecraft".equals(id.func_110624_b())) {
+            return false;
+        }
+        boolean safeType = (entity instanceof ItemEntity) || (entity instanceof ExperienceOrbEntity)
+            || (entity instanceof net.minecraft.entity.projectile.AbstractArrowEntity);
 
         if (!safeType) {
             if (!this.config.parallelMobTicking || !(entity instanceof MobEntity)) {
@@ -267,11 +269,6 @@ public final class MultiForgeEngine {
 
     public TickMetrics metrics() {
         return this.metrics;
-    }
-
-    /** Each dimension partitions its own entities, so hot spots do not interfere. */
-    public AdaptiveRegionTree newRegionTree() {
-        return new AdaptiveRegionTree(this.config);
     }
 
     public AdaptiveTickExecutor executor() {

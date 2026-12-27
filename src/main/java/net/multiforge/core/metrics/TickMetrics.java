@@ -19,7 +19,6 @@ public final class TickMetrics {
     private final AtomicLong sequentialEntityTicks = new AtomicLong(0L);
     private final AtomicLong parallelExplosions = new AtomicLong(0L);
     private final AtomicLong parallelExposures = new AtomicLong(0L);
-    private final AtomicLong chunkFastPathHits = new AtomicLong(0L);
     private final AtomicLong workerErrors = new AtomicLong(0L);
     private final AtomicLong timeoutTrips = new AtomicLong(0L);
     private final AtomicLong explosionNanos = new AtomicLong(0L);
@@ -40,7 +39,7 @@ public final class TickMetrics {
         filled = 0;
         for (AtomicLong counter : new AtomicLong[] {
             totalTicks, parallelEntityTicks, sequentialEntityTicks, parallelExplosions,
-            parallelExposures, chunkFastPathHits, workerErrors, timeoutTrips,
+            parallelExposures, workerErrors, timeoutTrips,
             explosionNanos, timedExplosions
         }) {
             counter.set(0L);
@@ -80,7 +79,6 @@ public final class TickMetrics {
     public void addSequentialEntityTicks(long n) { sequentialEntityTicks.addAndGet(n); }
     public void incParallelExplosions() { parallelExplosions.incrementAndGet(); }
     public void incParallelExposures() { parallelExposures.incrementAndGet(); }
-    public void incChunkFastPathHits() { chunkFastPathHits.incrementAndGet(); }
     public void incWorkerErrors() { workerErrors.incrementAndGet(); }
     public void incTimeoutTrips() { timeoutTrips.incrementAndGet(); }
 
@@ -99,7 +97,6 @@ public final class TickMetrics {
     public long getSequentialEntityTicks() { return sequentialEntityTicks.get(); }
     public long getParallelExplosions() { return parallelExplosions.get(); }
     public long getParallelExposures() { return parallelExposures.get(); }
-    public long getChunkFastPathHits() { return chunkFastPathHits.get(); }
     public long getWorkerErrors() { return workerErrors.get(); }
     public long getTimeoutTrips() { return timeoutTrips.get(); }
 

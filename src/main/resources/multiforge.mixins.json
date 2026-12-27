@@ -8,7 +8,13 @@
     "ServerChunkProviderMixin",
     "ServerWorldMixin",
     "UtilMixin",
-    "WorldMixin"
+    "WorldMixin",
+    "ZoneEntityMixin",
+    "ZoneLivingMixin",
+    "ZoneMultiMapMixin",
+    "ZoneServerWorldMixin",
+    "ZoneTickListMixin",
+    "ZoneWorldMixin"
   ],
   "injectors": {
     "defaultRequire": 1

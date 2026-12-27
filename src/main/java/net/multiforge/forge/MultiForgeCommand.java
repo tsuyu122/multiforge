@@ -2,7 +2,6 @@ package net.multiforge.forge;
 
 import com.mojang.brigadier.arguments.IntegerArgumentType;
 import com.mojang.brigadier.builder.LiteralArgumentBuilder;
-import java.util.List;
 import java.util.Map;
 import net.minecraft.command.CommandSource;
 import net.minecraft.command.Commands;
@@ -11,7 +10,6 @@ import net.multiforge.core.MultiForgeConfig;
 import net.multiforge.core.compute.ComputeBackend;
 import net.multiforge.core.compute.JavaParallelBackend;
 import net.multiforge.core.metrics.TickMetrics;
-import net.multiforge.core.region.AdaptiveRegionTree;
 
 /**
  * Administrative commands under {@code /multiforge}.
@@ -43,19 +41,14 @@ public final class MultiForgeCommand {
         MultiForgeConfig cfg = engine.config();
         TickMetrics m = engine.metrics();
         TickMetrics.Snapshot s = m.snapshot();
-        int regionCount = 0;
-        for (AdaptiveRegionTree tree : MultiForgeHooks.regionTrees().values()) {
-            regionCount += tree.getRegions().size();
-        }
-
         source.func_197030_a(new StringTextComponent(String.format(
-            "[MultiForge v%s] Enabled=%s | Backend=%s | Java=%s | Regions=%d (max %d per dimension) | BgThreads=%d",
+            "[MultiForge v%s] Enabled=%s | Backend=%s | Java=%s | ZoneThreads=%d | ZoneChunks=%d | BgThreads=%d",
             MultiForgeEngine.VERSION,
             cfg.enabled,
             engine.computeBackend().name(),
             System.getProperty("java.version"),
-            regionCount,
-            cfg.effectiveMaxRegions(),
+            cfg.effectiveZoneThreads(),
+            cfg.zoneChunks,
             cfg.effectiveBackgroundThreads()
         )), false);
 
@@ -65,27 +58,24 @@ public final class MultiForgeCommand {
         )), false);
 
         source.func_197030_a(new StringTextComponent(String.format(
-            "[MultiForge] ParallelEntities=%d (%.1f%%) | SeqEntities=%d | ParallelExplosions=%d (avg %.2f ms) | ChunkFastPathHits=%d | WorkerErrors=%d | TimeoutTrips=%d",
+            "[MultiForge] ParallelEntities=%d (%.1f%%) | SeqEntities=%d | ParallelExplosions=%d (avg %.2f ms) | WorkerErrors=%d | TimeoutTrips=%d | Handoffs=%d | ContendedLocks=%d",
             m.getParallelEntityTicks(),
             m.parallelEntityShare(),
             m.getSequentialEntityTicks(),
             m.getParallelExplosions(),
             m.averageExplosionMs(),
-            m.getChunkFastPathHits(),
             m.getWorkerErrors(),
-            m.getTimeoutTrips()
+            m.getTimeoutTrips(),
+            net.multiforge.core.scheduler.ZoneGuard.get().handoffs.get(),
+            net.multiforge.core.scheduler.ZoneGuard.get().contendedLocks.get()
         )), false);
         return 1;
     }
 
     private static int showRegions(CommandSource source) {
-        for (Map.Entry<String, AdaptiveRegionTree> tree : MultiForgeHooks.regionTrees().entrySet()) {
-            List<AdaptiveRegionTree.Region> regions = tree.getValue().getRegions();
+        for (Map.Entry<String, String> dimension : MultiForgeHooks.zoneReport().entrySet()) {
             source.func_197030_a(new StringTextComponent(
-                "[MultiForge] " + tree.getKey() + ": " + regions.size() + " regions"), false);
-            for (AdaptiveRegionTree.Region r : regions) {
-                source.func_197030_a(new StringTextComponent("  - " + r.toString() + " | lastEntities=" + r.getLastActiveChunkCount()), false);
-            }
+                "[MultiForge] " + dimension.getKey() + ": " + dimension.getValue()), false);
         }
         return 1;
     }

@@ -6,7 +6,6 @@ import java.lang.reflect.Method;
 import java.util.ArrayList;
 import java.util.Collection;
 import java.util.Collections;
-import java.util.HashMap;
 import java.util.IdentityHashMap;
 import java.util.List;
 import java.util.Map;
@@ -30,8 +29,9 @@ import net.minecraft.world.chunk.IChunk;
 import net.minecraft.world.server.ChunkHolder;
 import net.minecraft.world.server.ServerChunkProvider;
 import net.minecraft.world.server.ServerWorld;
-import net.multiforge.core.region.AdaptiveRegionTree;
+import net.multiforge.core.region.ZoneGrid;
 import net.multiforge.core.scheduler.AdaptiveTickExecutor;
+import net.multiforge.core.scheduler.ZoneGuard;
 import org.apache.logging.log4j.LogManager;
 import org.apache.logging.log4j.Logger;
 
@@ -118,15 +118,18 @@ public final class MultiForgeHooks {
         WORLD_BUFFERS.remove(world);
     }
 
-    /** Region trees by dimension, for the admin command. */
-    public static Map<String, AdaptiveRegionTree> regionTrees() {
-        Map<String, AdaptiveRegionTree> trees = new java.util.TreeMap<>();
+    /** Zones and thread batches of the last parallel tick, by dimension, for the admin command. */
+    public static Map<String, String> zoneReport() {
+        Map<String, String> report = new java.util.TreeMap<>();
         synchronized (WORLD_BUFFERS) {
             for (Map.Entry<ServerWorld, EntityBuffer> e : WORLD_BUFFERS.entrySet()) {
-                trees.put(e.getKey().func_234923_W_().func_240901_a_().toString(), e.getValue().regionTree);
+                EntityBuffer buf = e.getValue();
+                report.put(e.getKey().func_234923_W_().func_240901_a_().toString(),
+                    buf.lastZones + " zones, largest " + buf.lastLargestZone + " entities, "
+                        + buf.lastEligible + " eligible entities");
             }
         }
-        return trees;
+        return report;
     }
 
     public static boolean tryBufferEntityTick(ServerWorld world, Entity entity) {
@@ -137,7 +140,7 @@ public final class MultiForgeHooks {
         if (engine.isRegionParallelEligible(entity)) {
             EntityBuffer buf = WORLD_BUFFERS.get(world);
             if (buf == null) {
-                buf = new EntityBuffer(engine.newRegionTree());
+                buf = new EntityBuffer();
                 WORLD_BUFFERS.put(world, buf);
             }
             buf.eligible++;
@@ -161,7 +164,8 @@ public final class MultiForgeHooks {
         buf.lastEligible = buf.eligible;
         buf.eligible = 0;
         if (buf.entities.isEmpty()) {
-            buf.regionTree.idle();
+            buf.lastZones = 0;
+            buf.lastLargestZone = 0;
             return;
         }
         List<Entity> buffered = buf.entities;
@@ -176,10 +180,7 @@ public final class MultiForgeHooks {
         };
 
         try {
-            // Chunk tasks change the world under the workers: serve them only if one is stuck.
-            BooleanSupplier pump = AdaptiveTickExecutor.afterStall(
-                () -> world.func_72863_F().func_217234_d(), 20L);
-            flushBufferedEntities(world, buf.regionTree, buffered, tickConsumer, pump);
+            flushBufferedEntities(world, buf, buffered, tickConsumer);
 
             Int2ObjectMap<Entity> entitiesById = (Int2ObjectMap<Entity>) SW_ENTITIES_BY_ID.get(world);
             for (int i = 0; i < buffered.size(); i++) {
@@ -214,20 +215,20 @@ public final class MultiForgeHooks {
                 return false;
             }
             MultiForgeEngine engine = MultiForgeEngine.get();
-            if (!engine.config().enabled || !engine.config().chunkFastPath) {
+            if (!ZoneGuard.inZone() && (!engine.config().enabled || !engine.config().chunkFastPath)) {
                 return false;
             }
             ChunkHolder holder = (ChunkHolder) SCP_GET_HOLDER.invoke(scp, ChunkPos.func_77272_a(chunkX, chunkZ));
             if (holder != null) {
                 Chunk ticking = holder.func_219298_c();
                 if (ticking != null) {
-                    engine.metrics().incChunkFastPathHits();
+
                     FAST_PATH_RESULT.set(ticking);
                     return true;
                 }
                 IChunk last = holder.func_219287_e();
                 if (last instanceof Chunk) {
-                    engine.metrics().incChunkFastPathHits();
+
                     FAST_PATH_RESULT.set(last);
                     return true;
                 }
@@ -236,9 +237,34 @@ public final class MultiForgeHooks {
                 FAST_PATH_RESULT.set(null);
                 return true;
             }
-        } catch (Throwable ignored) {
+        } catch (Throwable t) {
+            LOGGER.warn("[MultiForge] Worker chunk lookup failed: {}", t.toString());
+        }
+        if (ZoneGuard.inZone()) {
+            // Not loaded: only the server thread can load it, with the other zones parked.
+            FAST_PATH_RESULT.set(ZoneGuard.get().runOnMain(
+                () -> scp.func_212849_a_(chunkX, chunkZ, requiredStatus, load)));
+            return true;
         }
         return false;
+    }
+
+    /** The loaded chunk, or null; safe to call from a zone worker. */
+    public static Chunk loadedChunk(ServerChunkProvider scp, int chunkX, int chunkZ) {
+        try {
+            ChunkHolder holder = (ChunkHolder) SCP_GET_HOLDER.invoke(scp, ChunkPos.func_77272_a(chunkX, chunkZ));
+            if (holder == null) {
+                return null;
+            }
+            Chunk ticking = holder.func_219298_c();
+            if (ticking != null) {
+                return ticking;
+            }
+            IChunk last = holder.func_219287_e();
+            return last instanceof Chunk ? (Chunk) last : null;
+        } catch (ReflectiveOperationException e) {
+            throw new IllegalStateException(e);
+        }
     }
 
     public static IChunk consumeFastPathResult() {
@@ -251,6 +277,9 @@ public final class MultiForgeHooks {
 
     /** Runs the block raymarch in parallel, if it can; vanilla does it otherwise. */
     public static void beforeExplosion(Explosion self) {
+        if (ZoneGuard.inZone()) {
+            return;
+        }
         ExposureCache.end();
         PENDING_BLOCKS.remove();
         try {
@@ -291,6 +320,9 @@ public final class MultiForgeHooks {
     }
 
     public static void watchEntities(Explosion self, List<Entity> entities) {
+        if (ZoneGuard.inZone()) {
+            return;
+        }
         try {
             World world = (World) EXP_WORLD.get(self);
             float radius = EXP_RADIUS.getFloat(self);
@@ -305,10 +337,16 @@ public final class MultiForgeHooks {
     }
 
     public static void afterExplosion() {
+        if (ZoneGuard.inZone()) {
+            return;
+        }
         ExposureCache.end();
     }
 
     public static float cachedExposure(Vector3d centre, Entity entity) {
+        if (ZoneGuard.inZone()) {
+            return Float.NaN;
+        }
         return ExposureCache.lookup(centre, entity);
     }
 
@@ -321,73 +359,33 @@ public final class MultiForgeHooks {
 
     private static void flushBufferedEntities(
         ServerWorld world,
-        AdaptiveRegionTree tree,
+        EntityBuffer buf,
         List<Entity> buffered,
-        Consumer<Entity> consumer,
-        BooleanSupplier pump
+        Consumer<Entity> consumer
     ) {
         int count = buffered.size();
         MultiForgeEngine engine = MultiForgeEngine.get();
-        int threshold = engine.config().entityParallelThreshold;
+        buf.lastZones = 0;
+        buf.lastLargestZone = 0;
 
-        if (count >= threshold) {
-            Map<Integer, List<Entity>> buckets = new HashMap<>();
-            List<Entity> borderEntities = new ArrayList<>();
-            int parallelCount = 0;
-            for (int i = 0; i < count; i++) {
-                Entity e = buffered.get(i);
-                int ecx = MathHelper.func_76128_c(e.func_226277_ct_()) >> 4;
-                int ecz = MathHelper.func_76128_c(e.func_226281_cx_()) >> 4;
-                AdaptiveRegionTree.Region reg = tree.findRegion(ecx, ecz);
-                if (!reg.isInteriorChunk(ecx, ecz)) {
-                    borderEntities.add(e);
-                } else {
-                    buckets.computeIfAbsent(reg.id, k -> new ArrayList<>()).add(e);
-                    parallelCount++;
+        if (count >= engine.config().entityParallelThreshold) {
+            List<List<List<Entity>>> phases = ZoneGrid.partition(
+                buffered,
+                e -> MathHelper.func_76128_c(e.func_226277_ct_()) >> 4,
+                e -> MathHelper.func_76128_c(e.func_226281_cx_()) >> 4,
+                engine.config().zoneChunks);
+            for (List<List<Entity>> zones : phases) {
+                buf.lastZones += zones.size();
+                for (List<Entity> zone : zones) {
+                    buf.lastLargestZone = Math.max(buf.lastLargestZone, zone.size());
                 }
             }
-            if (buckets.size() > 1 && parallelCount >= threshold) {
-                engine.metrics().addParallelEntityTicks(parallelCount);
-                engine.executor().tickRegions(
-                    tree.getRegions(),
-                    region -> {
-                        List<Entity> list = buckets.get(region.id);
-                        if (list != null) {
-                            for (int i = 0; i < list.size() && !AdaptiveTickExecutor.isCancelled(); i++) {
-                                Entity e = list.get(i);
-                                if (!e.field_70128_L) {
-                                    try {
-                                        world.func_217390_a(consumer, e);
-                                    } catch (Throwable t) {
-                                        engine.executor().handleWorkerException("Entity tick of " + e, t);
-                                    }
-                                }
-                            }
-                        }
-                    },
-                    region -> {
-                        List<Entity> list = buckets.get(region.id);
-                        return list == null ? 0L : (long) list.size();
-                    },
-                    pump
-                );
-                splitLargest(tree, buckets, threshold);
-                tree.rebalanceAuto();
-                if (!borderEntities.isEmpty()) {
-                    engine.metrics().addSequentialEntityTicks(borderEntities.size());
-                    for (int i = 0; i < borderEntities.size(); i++) {
-                        Entity e = borderEntities.get(i);
-                        if (!e.field_70128_L) {
-                            world.func_217390_a(consumer, e);
-                        }
-                    }
+            if (buf.lastZones > 1) {
+                for (List<List<Entity>> zones : phases) {
+                    tickZones(world, zones, consumer);
                 }
                 return;
             }
-            // Takes effect next tick; this one still runs sequentially.
-            splitLargest(tree, buckets, threshold);
-        } else {
-            tree.idle();
         }
 
         engine.metrics().addSequentialEntityTicks(count);
@@ -399,39 +397,49 @@ public final class MultiForgeHooks {
         }
     }
 
-    /** Splits the most crowded region, however many other regions hold entities. */
-    private static void splitLargest(AdaptiveRegionTree tree, Map<Integer, List<Entity>> buckets, int threshold) {
-        List<Entity> largest = null;
-        for (List<Entity> bucket : buckets.values()) {
-            if (largest == null || bucket.size() > largest.size()) {
-                largest = bucket;
+    /** Ticks zones that are far enough apart to run together. */
+    private static void tickZones(ServerWorld world, List<List<Entity>> zones, Consumer<Entity> consumer) {
+        MultiForgeEngine engine = MultiForgeEngine.get();
+        if (zones.size() < 2) {
+            for (List<Entity> zone : zones) {
+                engine.metrics().addSequentialEntityTicks(zone.size());
+                for (Entity e : zone) {
+                    if (!e.field_70128_L) {
+                        world.func_217390_a(consumer, e);
+                    }
+                }
             }
+            return;
         }
-        if (largest != null && largest.size() >= threshold) {
-            splitCrowdedRegion(tree, largest, threshold / 2);
+        ZoneGuard guard = ZoneGuard.get();
+        List<Runnable> tasks = new ArrayList<>(zones.size());
+        for (List<Entity> zone : zones) {
+            engine.metrics().addParallelEntityTicks(zone.size());
+            tasks.add(() -> {
+                for (int i = 0; i < zone.size(); i++) {
+                    Entity e = zone.get(i);
+                    if (!e.field_70128_L) {
+                        try {
+                            world.func_217390_a(consumer, e);
+                        } catch (Throwable t) {
+                            engine.executor().handleWorkerException("Entity tick of " + e, t);
+                        } finally {
+                            guard.releaseAll();
+                        }
+                    }
+                    guard.safepoint();
+                }
+            });
         }
-    }
-
-    private static void splitCrowdedRegion(AdaptiveRegionTree tree, List<Entity> crowd, int minPerSide) {
-        int[] cx = new int[crowd.size()];
-        int[] cz = new int[crowd.size()];
-        for (int i = 0; i < cx.length; i++) {
-            Entity e = crowd.get(i);
-            cx[i] = MathHelper.func_76128_c(e.func_226277_ct_()) >> 4;
-            cz[i] = MathHelper.func_76128_c(e.func_226281_cx_()) >> 4;
-        }
-        tree.splitByLoad(tree.findRegion(cx[0], cz[0]), cx, cz, minPerSide);
+        guard.run(tasks, engine.executor().zonePool());
     }
 
     private static final class EntityBuffer {
         final List<Entity> entities = new ArrayList<>();
-        final AdaptiveRegionTree regionTree;
         /** Eligible entities seen this tick and in the previous one. */
         int eligible;
         int lastEligible;
-
-        EntityBuffer(AdaptiveRegionTree regionTree) {
-            this.regionTree = regionTree;
-        }
+        int lastZones;
+        int lastLargestZone;
     }
 }

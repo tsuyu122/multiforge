@@ -1,6 +1,5 @@
 package net.multiforge.core.scheduler;
 
-import java.util.List;
 import java.util.concurrent.CountDownLatch;
 import java.util.concurrent.ExecutorService;
 import java.util.concurrent.Executors;
@@ -14,10 +13,8 @@ import java.util.concurrent.atomic.AtomicLong;
 import java.util.function.BooleanSupplier;
 import java.util.function.Consumer;
 import java.util.function.IntConsumer;
-import java.util.function.ToLongFunction;
 import net.multiforge.core.MultiForgeConfig;
 import net.multiforge.core.metrics.TickMetrics;
-import net.multiforge.core.region.AdaptiveRegionTree;
 import org.apache.logging.log4j.LogManager;
 import org.apache.logging.log4j.Logger;
 
@@ -33,28 +30,26 @@ public final class AdaptiveTickExecutor implements AutoCloseable {
     private static final ThreadLocal<AtomicBoolean> ABANDONED = new ThreadLocal<>();
 
     private final MultiForgeConfig config;
-    private final AdaptiveRegionTree regionTree;
     private final TickMetrics metrics;
     private final ExecutorService regionPool;
     private final ExecutorService computePool;
     private final AtomicBoolean closed = new AtomicBoolean(false);
     private final AtomicLong lastErrorLogMs = new AtomicLong(0L);
 
-    public AdaptiveTickExecutor(MultiForgeConfig config, AdaptiveRegionTree regionTree, TickMetrics metrics) {
+    public AdaptiveTickExecutor(MultiForgeConfig config, TickMetrics metrics) {
         this.config = config;
-        this.regionTree = regionTree;
         this.metrics = metrics;
 
-        int maxRegions = config.effectiveMaxRegions();
+        int zoneThreads = config.effectiveZoneThreads();
         int computeThreads = config.effectiveComputeThreads();
 
-        this.regionPool = fixedPool(maxRegions, 60L, "MultiForge-Region-");
+        this.regionPool = fixedPool(zoneThreads, 60L, "MultiForge-Region-");
         this.computePool = fixedPool(computeThreads, 30L, "MultiForge-Compute-");
     }
 
     /** Applies thread counts changed in the config since the pools were created. */
     public void resizePools() {
-        resize((ThreadPoolExecutor) this.regionPool, this.config.effectiveMaxRegions());
+        resize((ThreadPoolExecutor) this.regionPool, this.config.effectiveZoneThreads());
         resize((ThreadPoolExecutor) this.computePool, this.config.effectiveComputeThreads());
     }
 
@@ -107,69 +102,6 @@ public final class AdaptiveTickExecutor implements AutoCloseable {
     public static boolean isCancelled() {
         AtomicBoolean flag = ABANDONED.get();
         return flag != null && flag.get();
-    }
-
-    public double tickAllRegions(
-        Consumer<AdaptiveRegionTree.Region> regionTickTask,
-        ToLongFunction<AdaptiveRegionTree.Region> activeChunkEstimator
-    ) {
-        return tickAllRegions(regionTickTask, activeChunkEstimator, null);
-    }
-
-    public double tickAllRegions(
-        Consumer<AdaptiveRegionTree.Region> regionTickTask,
-        ToLongFunction<AdaptiveRegionTree.Region> activeChunkEstimator,
-        BooleanSupplier mainThreadTaskPump
-    ) {
-        return tickRegions(this.regionTree.getRegions(), regionTickTask, activeChunkEstimator, mainThreadTaskPump);
-    }
-
-    /** Same as {@link #tickAllRegions} for the leaves of another tree. */
-    public double tickRegions(
-        List<AdaptiveRegionTree.Region> regions,
-        Consumer<AdaptiveRegionTree.Region> regionTickTask,
-        ToLongFunction<AdaptiveRegionTree.Region> activeChunkEstimator,
-        BooleanSupplier mainThreadTaskPump
-    ) {
-        int count = regions.size();
-        CountDownLatch latch = new CountDownLatch(count);
-        AtomicBoolean abandoned = new AtomicBoolean(false);
-        double[] maxMs = new double[] { 0.0 };
-        Object lock = new Object();
-
-        for (int i = 0; i < count; i++) {
-            AdaptiveRegionTree.Region r = regions.get(i);
-            long activeChunks = activeChunkEstimator.applyAsLong(r);
-            if (activeChunks <= 0L) {
-                r.recordTickSample(0.0, 0L);
-                latch.countDown();
-                continue;
-            }
-            this.regionPool.execute(() -> {
-                long t0 = System.nanoTime();
-                ABANDONED.set(abandoned);
-                try {
-                    regionTickTask.accept(r);
-                } catch (Throwable t) {
-                    handleWorkerException("Region#" + r.id + " tick", t);
-                } finally {
-                    ABANDONED.remove();
-                    double ms = (double) (System.nanoTime() - t0) / 1_000_000.0;
-                    r.recordTickSample(ms, activeChunks);
-                    synchronized (lock) {
-                        if (ms > maxMs[0]) {
-                            maxMs[0] = ms;
-                        }
-                    }
-                    latch.countDown();
-                }
-            });
-        }
-
-        if (!awaitWithPump(latch, mainThreadTaskPump, "tickAllRegions")) {
-            abandoned.set(true);
-        }
-        return maxMs[0];
     }
 
     /**
@@ -258,7 +190,7 @@ public final class AdaptiveTickExecutor implements AutoCloseable {
         }
     }
 
-    public ExecutorService regionPool() {
+    public ExecutorService zonePool() {
         return this.regionPool;
     }
 

@@ -3,18 +3,17 @@ import java.nio.file.Path;
 import java.nio.file.Paths;
 import java.util.Arrays;
 import java.util.List;
-import java.util.concurrent.ConcurrentHashMap;
 import java.util.concurrent.atomic.AtomicInteger;
 import java.util.function.BooleanSupplier;
 import net.multiforge.core.MultiForgeConfig;
 import net.multiforge.core.compute.ComputeBackend;
 import net.multiforge.core.compute.JavaParallelBackend;
 import net.multiforge.core.metrics.TickMetrics;
-import net.multiforge.core.region.AdaptiveRegionTree;
+import net.multiforge.core.region.ZoneGrid;
 import net.multiforge.core.scheduler.AdaptiveTickExecutor;
 
 /**
- * Standalone unit tests for MultiForge core subsystems (Config, RegionTree, TickExecutor,
+ * Standalone unit tests for MultiForge core subsystems (Config, ZoneGrid, TickExecutor,
  * TickMetrics, JavaParallelBackend, and PanamaCpuBackend when preview native access is active).
  */
 public final class MultiForgeUnitTest {
@@ -22,14 +21,11 @@ public final class MultiForgeUnitTest {
     public static void main(String[] args) throws Exception {
         System.out.println("=== MultiForge Unit Tests (Java " + System.getProperty("java.version") + ") ===");
         testConfigTomlRoundTrip();
-        testRegionTreeSplitMerge();
-        testExecutorPumpAndIsolation();
+        testZoneGrid();
         testPoolsReachConfiguredSize();
         testPoolsResize();
         testMetricsWindow();
         testPumpWaitsForAStall();
-        testLoadSplit();
-        testRegionLimitHolds();
         testAbandonedWorkIsCancelled();
         testComputeBackends();
         System.out.println("ALL_UNIT_TESTS_PASSED");
@@ -41,14 +37,14 @@ public final class MultiForgeUnitTest {
             MultiForgeConfig cfg = new MultiForgeConfig();
             cfg.entityParallelThreshold = 96;
             cfg.parallelMobTicking = true;
-            cfg.maxRegions = 12;
+            cfg.zoneThreads = 12;
             cfg.entityDenylist = "minecraft:player,minecraft:villager,minecraft:iron_golem";
             Files.write(tmp, cfg.toToml().getBytes("UTF-8"));
 
             MultiForgeConfig loaded = MultiForgeConfig.loadOrCreate(tmp);
             assertTrue(loaded.entityParallelThreshold == 96, "entityParallelThreshold mismatch");
             assertTrue(loaded.parallelMobTicking, "parallelMobTicking mismatch");
-            assertTrue(loaded.effectiveMaxRegions() == 12, "maxRegions mismatch");
+            assertTrue(loaded.effectiveZoneThreads() == 12, "zoneThreads mismatch");
             assertTrue(loaded.isEntityDenylisted("minecraft:iron_golem"), "denylist missing iron_golem");
             assertTrue(!loaded.isEntityDenylisted("minecraft:tnt"), "denylist shouldn't contain tnt");
 
@@ -56,120 +52,44 @@ public final class MultiForgeUnitTest {
             Files.write(tmp, handWritten);
             assertTrue(!MultiForgeConfig.loadOrCreate(tmp).enabled, "enabled=false not read");
             assertTrue(Arrays.equals(handWritten, Files.readAllBytes(tmp)), "existing config file was rewritten");
-            MultiForgeConfig bad = new MultiForgeConfig();
-            bad.applyToml("[regions]\nsplitMsptThreshold = 20\nmergeMsptThreshold = 40\n");
-            assertTrue(bad.mergeMsptThreshold < bad.splitMsptThreshold, "merge threshold must stay below split");
-            bad.applyToml("[regions]\nsplitMsptThreshold = NaN\n");
-            assertTrue(bad.splitMsptThreshold > 0.0, "NaN split threshold accepted");
             System.out.println("[PASS] testConfigTomlRoundTrip");
         } finally {
             Files.deleteIfExists(tmp);
         }
     }
 
-    private static void testRegionTreeSplitMerge() {
-        MultiForgeConfig cfg = new MultiForgeConfig();
-        cfg.initialRegions = 4;
-        cfg.maxRegions = 8;
-        cfg.splitMsptThreshold = 30.0;
-        cfg.mergeMsptThreshold = 10.0;
-        cfg.hysteresisTicks = 2;
-
-        AdaptiveRegionTree tree = new AdaptiveRegionTree(cfg);
-        assertTrue(tree.getRegions().size() == 4, "Expected 4 initial quadrants");
-
-        AdaptiveRegionTree.Region ne = tree.findRegion(5, 5);
-        assertTrue(ne.containsChunk(5, 5), "NE must contain (5,5)");
-        assertTrue(ne.isInteriorChunk(5, 5), "(5,5) must be interior to NE");
-        assertTrue(!ne.isInteriorChunk(0, 5), "(0,5) must be border chunk of NE");
-        ne.recordTickSample(50.0, 100);
-        ne.recordTickSample(50.0, 100);
-        tree.rebalanceAuto();
-        tree.rebalanceAuto();
-        assertTrue(tree.getRegions().size() == 4, "Tick time alone must not cut a region in the middle");
-        int[] crowdX = new int[100];
-        int[] crowdZ = new int[100];
-        for (int i = 0; i < 100; i++) {
-            crowdX[i] = i < 50 ? 10 : 40;
-            crowdZ[i] = 10;
+    private static void testZoneGrid() {
+        java.util.Random random = new java.util.Random(7L);
+        java.util.List<int[]> chunks = new java.util.ArrayList<>();
+        for (int i = 0; i < 2000; i++) {
+            chunks.add(new int[] { random.nextInt(200) - 100, random.nextInt(200) - 100 });
         }
-        assertTrue(tree.splitByLoad(ne, crowdX, crowdZ, 32), "Crowded region should split");
-        assertTrue(tree.getRegions().size() == 5, "Expected 5 regions, got " + tree.getRegions().size());
-
-        // Cool all regions and confirm merge back toward 4
-        for (int t = 0; t < 30; t++) {
-            for (AdaptiveRegionTree.Region r : tree.getRegions()) {
-                r.recordTickSample(1.0, 1);
+        for (int side = 2; side <= 5; side++) {
+            List<List<List<int[]>>> phases = ZoneGrid.partition(chunks, c -> c[0], c -> c[1], side);
+            int seen = 0;
+            for (List<List<int[]>> zones : phases) {
+                for (int a = 0; a < zones.size(); a++) {
+                    seen += zones.get(a).size();
+                    for (int b = a + 1; b < zones.size(); b++) {
+                        for (int[] p : zones.get(a)) {
+                            for (int[] q : zones.get(b)) {
+                                int gap = Math.max(Math.abs(p[0] - q[0]), Math.abs(p[1] - q[1]));
+                                assertTrue(gap > side, "zones of one phase are " + gap + " chunks apart, side " + side);
+                            }
+                        }
+                    }
+                }
             }
-            tree.rebalanceAuto();
+            assertTrue(seen == chunks.size(), "partition lost or duplicated items: " + seen);
         }
-        assertTrue(tree.getRegions().size() == 4, "Cold regions should merge back to 4, got " + tree.getRegions().size());
-        System.out.println("[PASS] testRegionTreeSplitMerge");
-    }
-
-    private static void testExecutorPumpAndIsolation() {
-        MultiForgeConfig cfg = new MultiForgeConfig();
-        cfg.regionTimeoutMs = 1500L;
-        TickMetrics metrics = new TickMetrics();
-        AdaptiveRegionTree tree = new AdaptiveRegionTree(cfg);
-
-        try (AdaptiveTickExecutor exec = new AdaptiveTickExecutor(cfg, tree, metrics)) {
-            assertTrue(!AdaptiveTickExecutor.isWorkerThread(), "Main thread must not be flagged as worker");
-
-            // Test main-thread pump prevents deadlock when worker waits on main-thread task
-            ConcurrentHashMap<Integer, Boolean> seen = new ConcurrentHashMap<>();
-            java.util.concurrent.ConcurrentLinkedQueue<Runnable> mainQueue = new java.util.concurrent.ConcurrentLinkedQueue<>();
-            BooleanSupplier pump = () -> {
-                Runnable r = mainQueue.poll();
-                if (r != null) {
-                    r.run();
-                    return true;
-                }
-                return false;
-            };
-
-            exec.tickAllRegions(
-                region -> {
-                    assertTrue(AdaptiveTickExecutor.isWorkerThread(), "Worker thread must have WORKER_FLAG=true");
-                    java.util.concurrent.CompletableFuture<Boolean> fut = new java.util.concurrent.CompletableFuture<>();
-                    mainQueue.add(() -> fut.complete(Boolean.TRUE));
-                    Boolean ok = fut.join();
-                    seen.put(region.id, ok);
-                    if (region.id == 1) {
-                        throw new RuntimeException("Simulated mod entity tick failure");
-                    }
-                },
-                region -> 10L,
-                pump
-            );
-
-            assertTrue(seen.size() == 4, "All 4 regions must complete via main-thread pump");
-            assertTrue(metrics.getWorkerErrors() == 1L, "Expected 1 captured worker error, got " + metrics.getWorkerErrors());
-
-            // Test circuit-breaker timeout prevents permanent hang
-            AtomicInteger finished = new AtomicInteger(0);
-            long t0 = System.nanoTime();
-            exec.runParallelSlices(2, slice -> {
-                if (slice == 0) {
-                    try {
-                        Thread.sleep(2500L);
-                    } catch (InterruptedException ignored) {
-                    }
-                }
-                finished.incrementAndGet();
-            }, null);
-            long elapsedMs = (System.nanoTime() - t0) / 1_000_000L;
-            assertTrue(elapsedMs < 2300L, "Circuit breaker should return near 1500ms, took " + elapsedMs + "ms");
-            assertTrue(metrics.getTimeoutTrips() >= 1L, "Timeout trip metric should increment");
-            System.out.println("[PASS] testExecutorPumpAndIsolation (timeoutMs=" + elapsedMs + ")");
-        }
+        System.out.println("[PASS] testZoneGrid");
     }
 
     private static void testPoolsReachConfiguredSize() {
         MultiForgeConfig cfg = new MultiForgeConfig();
         cfg.computeWorkerThreads = 12;
         TickMetrics metrics = new TickMetrics();
-        try (AdaptiveTickExecutor exec = new AdaptiveTickExecutor(cfg, new AdaptiveRegionTree(cfg), metrics)) {
+        try (AdaptiveTickExecutor exec = new AdaptiveTickExecutor(cfg, metrics)) {
             // Every slice blocks until all 12 are running, which only works with 12 live threads.
             java.util.concurrent.CountDownLatch all = new java.util.concurrent.CountDownLatch(12);
             AtomicInteger met = new AtomicInteger();
@@ -197,7 +117,7 @@ public final class MultiForgeUnitTest {
     private static void testPoolsResize() {
         MultiForgeConfig cfg = new MultiForgeConfig();
         cfg.computeWorkerThreads = 4;
-        try (AdaptiveTickExecutor exec = new AdaptiveTickExecutor(cfg, new AdaptiveRegionTree(cfg), new TickMetrics())) {
+        try (AdaptiveTickExecutor exec = new AdaptiveTickExecutor(cfg, new TickMetrics())) {
             java.util.concurrent.ThreadPoolExecutor pool = (java.util.concurrent.ThreadPoolExecutor) exec.computePool();
             for (int threads : new int[] { 9, 2, 6 }) {
                 cfg.computeWorkerThreads = threads;
@@ -213,7 +133,7 @@ public final class MultiForgeUnitTest {
     private static void testAbandonedWorkIsCancelled() throws Exception {
         MultiForgeConfig cfg = new MultiForgeConfig();
         cfg.regionTimeoutMs = 1000L;
-        try (AdaptiveTickExecutor exec = new AdaptiveTickExecutor(cfg, new AdaptiveRegionTree(cfg), new TickMetrics())) {
+        try (AdaptiveTickExecutor exec = new AdaptiveTickExecutor(cfg, new TickMetrics())) {
             java.util.concurrent.CountDownLatch sawCancel = new java.util.concurrent.CountDownLatch(2);
             exec.runParallelSlices(2, slice -> {
                 long end = System.nanoTime() + 3_000_000_000L;
@@ -228,45 +148,6 @@ public final class MultiForgeUnitTest {
             assertTrue(sawCancel.await(1L, java.util.concurrent.TimeUnit.SECONDS), "abandoned slices were not cancelled");
             System.out.println("[PASS] testAbandonedWorkIsCancelled");
         }
-    }
-
-    private static void testRegionLimitHolds() {
-        MultiForgeConfig cfg = new MultiForgeConfig();
-        cfg.maxRegions = 5;
-        AdaptiveRegionTree tree = new AdaptiveRegionTree(cfg);
-        int[] cz = new int[100];
-        Arrays.fill(cz, 10);
-        for (int t = 0; t < 5; t++) {
-            int[] cx = new int[100];
-            for (int i = 0; i < 100; i++) {
-                cx[i] = 10 + t * 100 + (i < 50 ? 0 : 30);
-            }
-            tree.splitByLoad(tree.findRegion(cx[0], 10), cx, cz, 32);
-            assertTrue(tree.getRegions().size() <= 5, "maxRegions exceeded: " + tree.getRegions().size());
-        }
-        System.out.println("[PASS] testRegionLimitHolds");
-    }
-
-    private static void testLoadSplit() {
-        MultiForgeConfig cfg = new MultiForgeConfig();
-        cfg.maxRegions = 8;
-        AdaptiveRegionTree tree = new AdaptiveRegionTree(cfg);
-        int[] cx = new int[100];
-        int[] cz = new int[100];
-        for (int i = 0; i < 100; i++) {
-            cx[i] = i < 50 ? 10 : 40;
-            cz[i] = 10;
-        }
-        assertTrue(tree.splitByLoad(tree.findRegion(10, 10), cx, cz, 32), "two clusters in one region were not split");
-        AdaptiveRegionTree.Region left = tree.findRegion(10, 10);
-        AdaptiveRegionTree.Region right = tree.findRegion(40, 10);
-        assertTrue(left != right, "clusters ended up in the same region");
-        assertTrue(left.isInteriorChunk(10, 10) && right.isInteriorChunk(40, 10), "clusters landed on the border");
-
-        Arrays.fill(cx, 100);
-        Arrays.fill(cz, 100);
-        assertTrue(!tree.splitByLoad(tree.findRegion(100, 100), cx, cz, 32), "a single-chunk stack cannot be split");
-        System.out.println("[PASS] testLoadSplit");
     }
 
     private static void testPumpWaitsForAStall() throws Exception {
@@ -317,7 +198,7 @@ public final class MultiForgeUnitTest {
         byte[] outJava = new byte[grid.length];
 
         MultiForgeConfig cfg = new MultiForgeConfig();
-        try (AdaptiveTickExecutor exec = new AdaptiveTickExecutor(cfg, new AdaptiveRegionTree(cfg), new TickMetrics())) {
+        try (AdaptiveTickExecutor exec = new AdaptiveTickExecutor(cfg, new TickMetrics())) {
             JavaParallelBackend javaBackend = new JavaParallelBackend(exec.computePool());
             long t0 = System.nanoTime();
             int hitsJava = javaBackend.raymarchExplosions(grid, gx, gy, gz, px, py, pz, rad, count, outJava, cfg.effectiveComputeThreads());

@@ -32,4 +32,12 @@ public abstract class ServerChunkProviderMixin {
             cir.setReturnValue(MultiForgeHooks.consumeFastPathResult());
         }
     }
+
+    /** Vanilla answers "not loaded" to every other thread, which would blind mob pathfinding. */
+    @Inject(method = "func_225313_a(II)Lnet/minecraft/world/chunk/Chunk;", at = @At("HEAD"), cancellable = true, remap = false)
+    private void multiforge$workerChunkNow(int chunkX, int chunkZ, CallbackInfoReturnable<net.minecraft.world.chunk.Chunk> cir) {
+        if (net.multiforge.core.scheduler.ZoneGuard.inZone()) {
+            cir.setReturnValue(MultiForgeHooks.loadedChunk((ServerChunkProvider) (Object) this, chunkX, chunkZ));
+        }
+    }
 }

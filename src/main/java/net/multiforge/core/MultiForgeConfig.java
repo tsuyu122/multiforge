@@ -19,31 +19,28 @@ public final class MultiForgeConfig {
     public boolean enabled = true;
     public boolean parallelExplosions = true;
     public boolean parallelExplosionExposure = true;
-    public boolean regionParallelEntities = false;
+    public boolean regionParallelEntities = true;
     public int entityParallelThreshold = 64;
-    public boolean parallelMobTicking = false;
+    public boolean parallelMobTicking = true;
     public boolean chunkFastPath = true;
     public boolean unlockBackgroundThreads = true;
     public int backgroundThreads = 0; // 0 = auto: min(cores - 1, 24)
 
-    public int initialRegions = 4;
-    public int maxRegions = 0; // 0 = auto: max(4, cores / 2)
-    public int minRegionChunkSpan = 4;
+    public int zoneThreads = 0; // 0 = auto: cores - 1
+    public int zoneChunks = 3; // side of a zone, in chunks
     public int computeWorkerThreads = 0; // 0 = auto: cores
 
-    public double splitMsptThreshold = 32.0;
-    public double mergeMsptThreshold = 12.0;
-    public int hysteresisTicks = 100;
     public long regionTimeoutMs = 5000L;
 
     public boolean nativeBackendEnabled = true;
-    public String entityDenylist = "minecraft:player,minecraft:villager,minecraft:wandering_trader";
+    public String entityDenylist = "minecraft:player,minecraft:villager,minecraft:wandering_trader,minecraft:bee,"
+        + "minecraft:ender_dragon,minecraft:wither,minecraft:ender_pearl,minecraft:fishing_bobber";
 
     private volatile Set<String> parsedDenylist = parseDenylist(entityDenylist);
 
-    public int effectiveMaxRegions() {
-        if (maxRegions > 0) return Math.max(4, maxRegions);
-        return Math.max(4, Runtime.getRuntime().availableProcessors() / 2);
+    public int effectiveZoneThreads() {
+        if (zoneThreads > 0) return zoneThreads;
+        return Math.max(2, Runtime.getRuntime().availableProcessors() - 1);
     }
 
     public int effectiveComputeThreads() {
@@ -135,30 +132,15 @@ public final class MultiForgeConfig {
         chunkFastPath = getBool(kv, "chunks.chunkFastPath", chunkFastPath);
         unlockBackgroundThreads = getBool(kv, "threading.unlockBackgroundThreads", unlockBackgroundThreads);
         backgroundThreads = Math.max(0, getInt(kv, "threading.backgroundThreads", backgroundThreads));
-        initialRegions = Math.max(4, getInt(kv, "regions.initialRegions", initialRegions));
-        maxRegions = Math.max(0, getInt(kv, "regions.maxRegions", maxRegions));
-        minRegionChunkSpan = Math.max(2, getInt(kv, "regions.minRegionChunkSpan", minRegionChunkSpan));
+        zoneThreads = Math.max(0, getInt(kv, "zones.zoneThreads", zoneThreads));
+        zoneChunks = Math.max(2, Math.min(32, getInt(kv, "zones.zoneChunks", zoneChunks)));
         computeWorkerThreads = Math.max(0, getInt(kv, "threading.computeWorkerThreads", computeWorkerThreads));
-        splitMsptThreshold = getDouble(kv, "regions.splitMsptThreshold", splitMsptThreshold);
-        mergeMsptThreshold = getDouble(kv, "regions.mergeMsptThreshold", mergeMsptThreshold);
-        hysteresisTicks = Math.max(10, getInt(kv, "regions.hysteresisTicks", hysteresisTicks));
         regionTimeoutMs = Math.max(1000L, getLong(kv, "threading.regionTimeoutMs", regionTimeoutMs));
         nativeBackendEnabled = getBool(kv, "native.nativeBackendEnabled", nativeBackendEnabled);
         if (kv.containsKey("entities.entityDenylist")) {
             entityDenylist = kv.get("entities.entityDenylist");
         }
         parsedDenylist = parseDenylist(entityDenylist);
-        sanitizeThresholds();
-    }
-
-    /** A merge threshold at or above the split threshold would split and merge forever. */
-    private void sanitizeThresholds() {
-        if (!(splitMsptThreshold > 0.0)) {
-            splitMsptThreshold = 32.0;
-        }
-        if (!(mergeMsptThreshold >= 0.0) || mergeMsptThreshold >= splitMsptThreshold) {
-            mergeMsptThreshold = splitMsptThreshold * 0.375;
-        }
     }
 
     public String toToml() {
@@ -174,12 +156,11 @@ public final class MultiForgeConfig {
         sb.append("parallelExplosionExposure = ").append(parallelExplosionExposure).append("\n\n");
 
         sb.append("[entities]\n");
-        sb.append("# Experimental: region multithreading for primed TNT, items and experience orbs.\n");
-        sb.append("# Items on pressure plates, tripwires or portals change the world from a worker thread.\n");
+        sb.append("# Tick vanilla entities zone by zone in parallel. Entities of other mods stay on the server thread.\n");
         sb.append("regionParallelEntities = ").append(regionParallelEntities).append("\n");
         sb.append("# Minimum safe entities in active regions before dispatching worker threads\n");
         sb.append("entityParallelThreshold = ").append(entityParallelThreshold).append("\n");
-        sb.append("# Experimental: also parallelize non-denylisted MobEntity ticking across regions (keep false for max mod safety)\n");
+        sb.append("# Also tick vanilla mobs and their AI in parallel\n");
         sb.append("parallelMobTicking = ").append(parallelMobTicking).append("\n");
         sb.append("# Comma-separated entity registry IDs never ticked off-thread\n");
         sb.append("entityDenylist = \"").append(entityDenylist).append("\"\n\n");
@@ -198,15 +179,11 @@ public final class MultiForgeConfig {
         sb.append("# Circuit breaker timeout (ms) preventing ServerHangWatchdog deadlocks\n");
         sb.append("regionTimeoutMs = ").append(regionTimeoutMs).append("\n\n");
 
-        sb.append("[regions]\n");
-        sb.append("# The tree starts with 4 regions; merging never goes below this number\n");
-        sb.append("initialRegions = ").append(initialRegions).append("\n");
-        sb.append("# 0 = auto (max(4, cores / 2))\n");
-        sb.append("maxRegions = ").append(maxRegions).append("\n");
-        sb.append("minRegionChunkSpan = ").append(minRegionChunkSpan).append("\n");
-        sb.append("splitMsptThreshold = ").append(splitMsptThreshold).append("\n");
-        sb.append("mergeMsptThreshold = ").append(mergeMsptThreshold).append("\n");
-        sb.append("hysteresisTicks = ").append(hysteresisTicks).append("\n\n");
+        sb.append("[zones]\n");
+        sb.append("# Threads that tick zones; 0 = auto (cores - 1)\n");
+        sb.append("zoneThreads = ").append(zoneThreads).append("\n");
+        sb.append("# Side of a zone in chunks (2-32). Zones that tick together are this far apart.\n");
+        sb.append("zoneChunks = ").append(zoneChunks).append("\n\n");
 
         sb.append("[native]\n");
         sb.append("# Use Java 21 Panama FFM AVX2/OpenMP backend when available; auto-falls back to JavaParallelBackend\n");
@@ -252,13 +229,5 @@ public final class MultiForgeConfig {
         }
     }
 
-    private static double getDouble(Map<String, String> kv, String key, double def) {
-        String v = kv.get(key);
-        if (v == null) return def;
-        try {
-            return Double.parseDouble(v);
-        } catch (NumberFormatException e) {
-            return def;
-        }
-    }
+
 }

@@ -16,6 +16,7 @@ Pre-release for 1.16.5, 1.18.2, 1.20.1 and 1.21.1.
 - Optional parallel vanilla block entities, off by default.
 - Load test with scripted players and optional modpack (`tests/zone_bench.py`).
 - 1.18.2, 1.20.1 and 1.21.1: vanilla entities tick in parallel zones, with a game test that measures it.
+- Deaths run on the server thread, so other mods' death events are not called on a worker.
 
 ## [1.10.0] - 2026-12-24
 

@@ -1,5 +1,7 @@
 package net.multiforge.forge;
 
+import net.minecraft.util.DamageSource;
+import net.minecraft.entity.LivingEntity;
 import java.lang.reflect.Field;
 import java.util.List;
 import java.util.Map;
@@ -68,6 +70,13 @@ public final class ZoneHooks {
     }
 
     /** Lambdas may not live in a mixin: Mixin 0.8.4 cannot read JDK classes on Java 21. */
+    public static void dieOnMain(LivingEntity entity, DamageSource source) {
+        ZoneGuard.get().runOnMain(() -> {
+            entity.func_70645_a(source);
+            return null;
+        });
+    }
+
     public static Entity changeDimensionOnMain(Entity entity, ServerWorld target) {
         return ZoneGuard.get().runOnMain(() -> entity.func_241206_a_(target));
     }

@@ -1,48 +1,63 @@
 # MultiForge
 
+Server-only Forge/NeoForge mod for servers with many cores and a low clock. Clients don't need it, and it doesn't patch the server jar.
+
+**2.0.0-alpha (1.16.5):** the world is cut into small square zones, and zones that don't touch tick their vanilla mobs, animals, items and projectiles at the same time. It is an alpha: back up your world.
+
 ## Supported versions
 
-| Minecraft | Loader | Java | Parallel explosions | Parallel entity ticks |
-| --- | --- | --- | --- | --- |
-| 1.16.5 | Forge 36.2.39+ | 8+ | yes | yes (TNT, items, XP orbs) |
-| 1.18.2 | Forge 40+ | 17 | yes | no |
-| 1.20.1 | Forge 47+ | 17 | yes | no |
-| 1.21.1 | NeoForge 21.1+ | 21 | yes | no |
+| Minecraft | Loader | Java | Parallel explosions | Parallel entities and mob AI | Release |
+| --- | --- | --- | --- | --- | --- |
+| 1.16.5 | Forge 36.2.39+ | 8+ | yes | yes | [2.0.0-alpha.1](https://github.com/tsuyu122/multiforge/releases/tag/v2.0.0-alpha.1) (pre-release) |
+| 1.18.2 | Forge 40+ | 17 | yes | not yet | 1.10.0 |
+| 1.20.1 | Forge 47+ | 17 | yes | not yet | 1.10.0 |
+| 1.21.1 | NeoForge 21.1+ | 21 | yes | not yet | 1.10.0 |
 
-The 1.18+ builds parallelize two parts of explosions: the block raymarch and, from 16 entities up, how exposed each entity is to the blast. The raymarch alone is a modest gain: on a 12-thread desktop the block calculation of a radius 4 (TNT) explosion went from about 0.48 ms to 0.36 ms on 1.18.2. Modern Minecraft keeps entities in one global structure, so ticking them from several threads risks corrupting the world. Their settings live in `config/multiforge.properties`, and `/multiforge` offers `status`, `enable`, `disable`, `reset` and `reload`. Source: [`versions/`](versions/).
+The 1.18+ builds only parallelize explosions (block raymarch and, from 16 entities up, blast exposure). Source: [`versions/`](versions/). The rest of this page describes the **1.16.5** build.
 
-The rest of this page describes the **1.16.5** build.
-
-Server-only Forge 1.16.5 mod for multicore scaling. Drop the JAR in `mods/` — clients don't need it (`IGNORESERVERONLY`), and it doesn't patch the Forge server jar.
-
-Download: [Releases](https://github.com/tsuyu122/multiforge-1.16.5/releases/latest) · License: [MIT](LICENSE)
+License: [MIT](LICENSE)
 
 ## Benchmarks
 
-v1.10.0 against stock Forge `36.2.39`, five runs of each, alternating which goes first. Core i5-12400F (12 threads), Windows 11, Java 21 (ZGC), `-Xms1G -Xmx3G`, fixed seed, no players. Mean tick time in ms, mean +/- standard deviation:
+2.0.0-alpha.1 against stock Forge `36.2.39` on a Core i5-12400F (12 threads), Windows 11, Java 21, three runs of each, alternating. 20 scripted players and about 2800 entities in four areas. Median of the mean tick time:
 
 | Scene | Stock Forge | MultiForge | |
 | --- | --- | --- | --- |
-| 1024 TNT | 33.7 +/- 4.0 | 22.3 +/- 1.1 | 34% less |
-| 1024 TNT, seconds until all exploded | 5.30 +/- 0.22 | 4.32 +/- 0.09 | 18% less |
-| 512 TNT | 20.3 +/- 3.8 | 20.6 +/- 2.0 | no difference |
-| 480 items, 160 arrows, 60 villagers | 10.0 +/- 0.2 | 11.2 +/- 0.6 | **12% worse** |
+| 600 mobs per area, 20 players | 64.0 ms | 41.4 ms | 1.55x |
+| 25 mobs per area, no players | 14.3 ms | 9.9 ms | 1.44x |
 
-Every run held 20 TPS. The gain is in large explosion chains; without explosions the mod costs a little. The scenes are driven over RCON by [`tests/ab_bench.py`](tests/ab_bench.py).
+In the first scene stock Forge is below 20 TPS and MultiForge holds it. The third run of that scene was slow on both sides (94.4 and 64.5 ms), so expect noise between runs.
 
-On Java 21 the mod adds a few `mixin` warnings about `java/lang/AutoCloseable` to the log; the server runs normally.
+With 193 mods from a 1.16.5 modpack (Java 8), one run with 2400 vanilla mobs and no players: 66.4 ms stock, 41.4 ms with the mod (measured with the previous build of the same engine).
 
-## What it does
+The scenes are in [`tests/zone_bench.py`](tests/zone_bench.py). "Players" are scripted bots that join and walk in circles; they do not mine, fight or build.
 
-- **Spatial regions (`AdaptiveRegionTree`, `AdaptiveTickExecutor`):** gives each dimension its own dynamic regions (`4` up to `max(4, cores / 2)`), split by where the entities are, with a 1-chunk moat so neighboring workers don't touch the same `ChunkHolder`. Parallelizes safe entity ticks (`TNTEntity` with `fuse > 2`, `ItemEntity`, `ExperienceOrbEntity`) once `entityParallelThreshold` (`64`) is reached. **Experimental and off by default** since these entities can still change the world from a worker thread (pressure plates, tripwires, portals); enable it with `regionParallelEntities = true`.
-- **Parallel explosions (`ExplosionMixin`):** splits `16x16x16` explosion raymarching across worker threads, in Java, on every platform, with the same blocks and random draws as vanilla. Near unloaded chunks vanilla runs instead. The embedded C/OpenMP AVX2 library (`PanamaCpuBackend`, Linux x86_64 + Java 21) is currently used only by `/multiforge bench`, not by in-game explosions.
-- **Chunk fast-path (`ServerChunkProviderMixin`):** runs at priority `500` (before ModernFix's `bailIfServerDead`) so workers read loaded chunks lock-free instead of blocking on `CompletableFuture.join()`.
-- **Background threads (`UtilMixin`):** removes vanilla's 7-thread cap on `Util.makeExecutor` via `@ModifyArg` on `MathHelper.clamp` (`require = 0`), avoiding the `@ModifyConstant` conflict with ModernFix.
-- **Watchdog safety:** pumps `ServerChunkProvider` tasks while workers run and trips a circuit breaker after `regionTimeoutMs` (`5000 ms` default).
+## What runs in parallel, and what does not
+
+| | |
+| --- | --- |
+| Vanilla mobs, animals, mob AI, items, XP, arrows, TNT | parallel |
+| Explosions | parallel (raymarch and exposure) |
+| Hoppers, furnaces and other vanilla block entities | implemented, **off by default**: it was slower than serial in our hopper test |
+| Modded entities and machines | server thread, as on stock Forge |
+| Players, vehicles, villagers, bosses | server thread |
+| Redstone, fluids, scheduled and random ticks | server thread |
+| Entity tracking, world generation, saving | server thread / vanilla |
+
+### Mods
+
+A mod's own entities and machines are not moved off the server thread, so they behave as on stock Forge and get no speedup yet. Mods can still react to events fired while vanilla mobs tick on a worker thread, and not every mod is written for that. A 193-mod 1.16.5 pack ran with the same error lines as stock Forge and no worker errors, in a short test without players. **Create was not in that pack and has not been tested. Create Aeronautics is a 1.21.1 NeoForge mod, where MultiForge does not yet tick entities in parallel.**
+
+## How it works
+
+- **Zones (`ZoneGrid`):** squares of `zoneChunks` (3) chunks, coloured in a 2x2 pattern. One colour ticks at a time, so two zones running together are never neighbours.
+- **One lock for shared state (`ZoneGuard`):** block changes, adding and removing entities and scheduled ticks take a single world lock. Work that must run on the server thread (loading a chunk, changing dimension) is handed to it while the workers are parked.
+- **Only when it pays (`CostEstimate`):** work is split only when its measured cost is above `minParallelMillis`.
+- **Explosions, chunk fast path, background threads:** as in 1.10.0.
 
 ## Install
 
-Put `multiforge-1.16.5-1.10.0.jar` into your Forge `1.16.5` (`36.2.39+`) server's `mods/` folder.
+Put `multiforge-1.16.5-2.0.0-alpha.1.jar` into your Forge `1.16.5` (`36.2.39+`) server's `mods/` folder.
 
 **Java 8:** no extra flags.
 ```bash
@@ -73,58 +88,33 @@ java -Xms4G -Xmx8G -XX:+UseG1GC \
 
 ## Config & commands
 
-Config is generated at `config/multiforge.toml`:
+Config is generated at `config/multiforge.toml` on first start. A file left by 1.x keeps its old values, including `regionParallelEntities = false`; delete it to get the new defaults.
 
 ```toml
-[general]
-enabled = true
-
-[explosions]
-parallelExplosions = true
-parallelExplosionExposure = true
-
 [entities]
-regionParallelEntities = false
+regionParallelEntities = true
+parallelMobTicking = true
 entityParallelThreshold = 64
-parallelMobTicking = false
-entityDenylist = "minecraft:player,minecraft:villager,minecraft:wandering_trader"
 
-[chunks]
-chunkFastPath = true
+[zones]
+zoneThreads = 0        # 0 = cores - 1
+zoneChunks = 3
+minParallelMillis = 2.0
 
-[threading]
-unlockBackgroundThreads = true
-backgroundThreads = 0
-computeWorkerThreads = 0
-regionTimeoutMs = 5000
-
-[regions]
-initialRegions = 4
-maxRegions = 0
-minRegionChunkSpan = 4
-splitMsptThreshold = 32.0
-mergeMsptThreshold = 12.0
-hysteresisTicks = 100
-
-[native]
-nativeBackendEnabled = true
+[blockEntities]
+parallelBlockEntities = false
+blockEntityParallelThreshold = 64
 ```
 
 Commands:
-- `/multiforge status` — backend, TPS, MSPT (`1s/5s/60s`, P95, P99), counters
-- `/multiforge regions` — spatial region bounds, tick time, entity counts
-- `/multiforge reload` — reload `config/multiforge.toml` (thread counts need a restart)
-- `/multiforge config` — settings currently in effect
-- `/multiforge enable` / `disable` — turn parallel work on or off until restart
-- `/multiforge reset` — clear metrics before measuring
-- `/multiforge bench 256` — 1-thread vs parallel explosion raymarch parity check
+- `/multiforge status`: backend, TPS, MSPT, counters
+- `/multiforge regions`: zones of the last tick
+- `/multiforge reload`, `config`, `enable`, `disable`, `reset`, `bench 256`
 
 ## Notes
 
 - On Java 21, Mixin `0.8.4` / ASM `9.0` (bundled with Forge 1.16.5) logs `Error loading class: java/lang/AutoCloseable` (class version 65). It's harmless on Java 21 and doesn't show up on Java 11/17.
 - The native `.so` is Linux x86_64 only; other platforms fall back to `Java-Parallel-CPU` automatically.
-- Players, villagers, and wandering traders stay on the main thread by default (`entityDenylist`).
-- Benchmarks above were driven via RCON (entities/chunks/explosions), without real players connected.
 
 ## Build
 

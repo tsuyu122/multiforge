@@ -77,10 +77,17 @@ public final class ZoneHooks {
         if (World.func_189509_E(pos)) {
             return null;
         }
+        Chunk chunk = world.func_175726_f(pos);
+        // The common case is a plain read. A chunk's map only changes under the world lock, and
+        // zones running together never share a chunk.
+        TileEntity present = chunk.func_177434_r().get(pos);
+        if (present != null && !present.func_145837_r()) {
+            return present;
+        }
         ZoneGuard guard = ZoneGuard.get();
         guard.lock();
         try {
-            return world.func_175726_f(pos).func_177424_a(pos, Chunk.CreateEntityType.IMMEDIATE);
+            return chunk.func_177424_a(pos, Chunk.CreateEntityType.IMMEDIATE);
         } finally {
             guard.unlock();
         }

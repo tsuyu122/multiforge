@@ -22,12 +22,15 @@ public final class MultiForgeConfig {
     public boolean regionParallelEntities = true;
     public int entityParallelThreshold = 64;
     public boolean parallelMobTicking = true;
+    public boolean parallelBlockEntities = false;
+    public int blockEntityParallelThreshold = 64;
     public boolean chunkFastPath = true;
     public boolean unlockBackgroundThreads = true;
     public int backgroundThreads = 0; // 0 = auto: min(cores - 1, 24)
 
     public int zoneThreads = 0; // 0 = auto: cores - 1
     public int zoneChunks = 3; // side of a zone, in chunks
+    public double minParallelMillis = 2.0;
     public int computeWorkerThreads = 0; // 0 = auto: cores
 
     public long regionTimeoutMs = 5000L;
@@ -129,10 +132,13 @@ public final class MultiForgeConfig {
         regionParallelEntities = getBool(kv, "entities.regionParallelEntities", regionParallelEntities);
         entityParallelThreshold = Math.max(8, getInt(kv, "entities.entityParallelThreshold", entityParallelThreshold));
         parallelMobTicking = getBool(kv, "entities.parallelMobTicking", parallelMobTicking);
+        parallelBlockEntities = getBool(kv, "blockEntities.parallelBlockEntities", parallelBlockEntities);
+        blockEntityParallelThreshold = Math.max(8, getInt(kv, "blockEntities.blockEntityParallelThreshold", blockEntityParallelThreshold));
         chunkFastPath = getBool(kv, "chunks.chunkFastPath", chunkFastPath);
         unlockBackgroundThreads = getBool(kv, "threading.unlockBackgroundThreads", unlockBackgroundThreads);
         backgroundThreads = Math.max(0, getInt(kv, "threading.backgroundThreads", backgroundThreads));
         zoneThreads = Math.max(0, getInt(kv, "zones.zoneThreads", zoneThreads));
+        minParallelMillis = Math.max(0.0, getDouble(kv, "zones.minParallelMillis", minParallelMillis));
         zoneChunks = Math.max(2, Math.min(32, getInt(kv, "zones.zoneChunks", zoneChunks)));
         computeWorkerThreads = Math.max(0, getInt(kv, "threading.computeWorkerThreads", computeWorkerThreads));
         regionTimeoutMs = Math.max(1000L, getLong(kv, "threading.regionTimeoutMs", regionTimeoutMs));
@@ -165,6 +171,12 @@ public final class MultiForgeConfig {
         sb.append("# Comma-separated entity registry IDs never ticked off-thread\n");
         sb.append("entityDenylist = \"").append(entityDenylist).append("\"\n\n");
 
+        sb.append("[blockEntities]\n");
+        sb.append("# Tick vanilla block entities zone by zone. Off: with thousands of hoppers it measured\n");
+        sb.append("# slower than the server thread, because each tick is too small to repay the hand-off.\n");
+        sb.append("parallelBlockEntities = ").append(parallelBlockEntities).append("\n");
+        sb.append("blockEntityParallelThreshold = ").append(blockEntityParallelThreshold).append("\n\n");
+
         sb.append("[chunks]\n");
         sb.append("# Lock-free loaded-chunk fast path for MultiForge worker threads\n");
         sb.append("chunkFastPath = ").append(chunkFastPath).append("\n\n");
@@ -183,7 +195,9 @@ public final class MultiForgeConfig {
         sb.append("# Threads that tick zones; 0 = auto (cores - 1)\n");
         sb.append("zoneThreads = ").append(zoneThreads).append("\n");
         sb.append("# Side of a zone in chunks (2-32). Zones that tick together are this far apart.\n");
-        sb.append("zoneChunks = ").append(zoneChunks).append("\n\n");
+        sb.append("zoneChunks = ").append(zoneChunks).append("\n");
+        sb.append("# Work expected to take less than this stays on the server thread\n");
+        sb.append("minParallelMillis = ").append(minParallelMillis).append("\n\n");
 
         sb.append("[native]\n");
         sb.append("# Use Java 21 Panama FFM AVX2/OpenMP backend when available; auto-falls back to JavaParallelBackend\n");
@@ -199,6 +213,16 @@ public final class MultiForgeConfig {
             if (c == '#' && !inQuotes) return s.substring(0, i);
         }
         return s;
+    }
+
+    private static double getDouble(Map<String, String> kv, String key, double def) {
+        String v = kv.get(key);
+        if (v == null) return def;
+        try {
+            return Double.parseDouble(v);
+        } catch (NumberFormatException e) {
+            return def;
+        }
     }
 
     private static boolean getBool(Map<String, String> kv, String key, boolean def) {

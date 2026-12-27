@@ -79,6 +79,17 @@ public final class TickMetrics {
     public void addSequentialEntityTicks(long n) { sequentialEntityTicks.addAndGet(n); }
     public void incParallelExplosions() { parallelExplosions.incrementAndGet(); }
     public void incParallelExposures() { parallelExposures.incrementAndGet(); }
+    private final java.util.concurrent.atomic.AtomicLong parallelBlockEntityTicks =
+        new java.util.concurrent.atomic.AtomicLong();
+
+    public void addParallelBlockEntityTicks(long count) {
+        parallelBlockEntityTicks.addAndGet(count);
+    }
+
+    public long getParallelBlockEntityTicks() {
+        return parallelBlockEntityTicks.get();
+    }
+
     public void incWorkerErrors() { workerErrors.incrementAndGet(); }
     public void incTimeoutTrips() { timeoutTrips.incrementAndGet(); }
 

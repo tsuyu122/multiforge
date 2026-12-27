@@ -75,6 +75,8 @@ def write_props(view_dist=8):
             "level-type=default\n"
             "level-seed=424242\n"
             "online-mode=false\n"
+            "max-players=200\n"
+            "allow-flight=true\n"
         )
     with open(os.path.join(TEST_DIR, "eula.txt"), "w") as f:
         f.write("eula=true\n")

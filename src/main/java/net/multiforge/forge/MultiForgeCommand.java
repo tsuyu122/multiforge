@@ -58,10 +58,11 @@ public final class MultiForgeCommand {
         )), false);
 
         source.func_197030_a(new StringTextComponent(String.format(
-            "[MultiForge] ParallelEntities=%d (%.1f%%) | SeqEntities=%d | ParallelExplosions=%d (avg %.2f ms) | WorkerErrors=%d | TimeoutTrips=%d | Handoffs=%d | ContendedLocks=%d",
+            "[MultiForge] ParallelEntities=%d (%.1f%%) | SeqEntities=%d | ParallelBlockEntities=%d | ParallelExplosions=%d (avg %.2f ms) | WorkerErrors=%d | TimeoutTrips=%d | Handoffs=%d | ContendedLocks=%d",
             m.getParallelEntityTicks(),
             m.parallelEntityShare(),
             m.getSequentialEntityTicks(),
+            m.getParallelBlockEntityTicks(),
             m.getParallelExplosions(),
             m.averageExplosionMs(),
             m.getWorkerErrors(),

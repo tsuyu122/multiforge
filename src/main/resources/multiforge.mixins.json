@@ -8,6 +8,7 @@
     "ServerChunkProviderMixin",
     "ServerWorldMixin",
     "UtilMixin",
+    "ZoneBlockEntityMixin",
     "WorldMixin",
     "ZoneEntityMixin",
     "ZoneLivingMixin",

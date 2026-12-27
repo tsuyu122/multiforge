@@ -11,7 +11,10 @@ import org.spongepowered.asm.mixin.injection.Inject;
 import org.spongepowered.asm.mixin.injection.callback.CallbackInfo;
 import org.spongepowered.asm.mixin.injection.callback.CallbackInfoReturnable;
 
-/** World changes made by zone workers take the world lock. */
+/**
+ * World changes made by zone workers take the world lock. So do neighbour updates: redstone wire
+ * keeps state in the block object, which every zone shares.
+ */
 @Mixin(value = World.class, remap = false)
 public abstract class ZoneWorldMixin {
 
@@ -33,7 +36,10 @@ public abstract class ZoneWorldMixin {
 
     @Inject(method = {
         "func_175690_a(Lnet/minecraft/util/math/BlockPos;Lnet/minecraft/tileentity/TileEntity;)V",
-        "func_175713_t(Lnet/minecraft/util/math/BlockPos;)V"
+        "func_175713_t(Lnet/minecraft/util/math/BlockPos;)V",
+        "func_195593_d(Lnet/minecraft/util/math/BlockPos;Lnet/minecraft/block/Block;)V",
+        "func_190524_a(Lnet/minecraft/util/math/BlockPos;Lnet/minecraft/block/Block;Lnet/minecraft/util/math/BlockPos;)V",
+        "func_175695_a(Lnet/minecraft/util/math/BlockPos;Lnet/minecraft/block/Block;Lnet/minecraft/util/Direction;)V"
     }, at = @At("HEAD"), remap = false)
     private void multiforge$lock(CallbackInfo ci) {
         ZoneGuard.get().lock();
@@ -41,7 +47,10 @@ public abstract class ZoneWorldMixin {
 
     @Inject(method = {
         "func_175690_a(Lnet/minecraft/util/math/BlockPos;Lnet/minecraft/tileentity/TileEntity;)V",
-        "func_175713_t(Lnet/minecraft/util/math/BlockPos;)V"
+        "func_175713_t(Lnet/minecraft/util/math/BlockPos;)V",
+        "func_195593_d(Lnet/minecraft/util/math/BlockPos;Lnet/minecraft/block/Block;)V",
+        "func_190524_a(Lnet/minecraft/util/math/BlockPos;Lnet/minecraft/block/Block;Lnet/minecraft/util/math/BlockPos;)V",
+        "func_175695_a(Lnet/minecraft/util/math/BlockPos;Lnet/minecraft/block/Block;Lnet/minecraft/util/Direction;)V"
     }, at = @At("RETURN"), remap = false)
     private void multiforge$unlock(CallbackInfo ci) {
         ZoneGuard.get().unlock();

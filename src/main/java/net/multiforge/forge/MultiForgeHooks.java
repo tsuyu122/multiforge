@@ -16,6 +16,9 @@ import java.util.function.BooleanSupplier;
 import java.util.function.Consumer;
 import net.minecraft.entity.Entity;
 import net.minecraft.entity.player.ServerPlayerEntity;
+import net.minecraft.util.ResourceLocation;
+import net.minecraft.tileentity.ITickableTileEntity;
+import net.minecraft.tileentity.TileEntity;
 import net.minecraft.util.math.BlockPos;
 import net.minecraft.util.math.ChunkPos;
 import net.minecraft.util.math.MathHelper;
@@ -31,6 +34,7 @@ import net.minecraft.world.server.ServerChunkProvider;
 import net.minecraft.world.server.ServerWorld;
 import net.multiforge.core.region.ZoneGrid;
 import net.multiforge.core.scheduler.AdaptiveTickExecutor;
+import net.multiforge.core.scheduler.CostEstimate;
 import net.multiforge.core.scheduler.ZoneGuard;
 import org.apache.logging.log4j.LogManager;
 import org.apache.logging.log4j.Logger;
@@ -116,6 +120,7 @@ public final class MultiForgeHooks {
 
     public static void forgetServerWorld(ServerWorld world) {
         WORLD_BUFFERS.remove(world);
+        BLOCK_BUFFERS.remove(world);
     }
 
     /** Zones and thread batches of the last parallel tick, by dimension, for the admin command. */
@@ -368,7 +373,8 @@ public final class MultiForgeHooks {
         buf.lastZones = 0;
         buf.lastLargestZone = 0;
 
-        if (count >= engine.config().entityParallelThreshold) {
+        if (count >= engine.config().entityParallelThreshold
+            && buf.cost.worthSplitting(count, engine.config().minParallelMillis)) {
             List<List<List<Entity>>> phases = ZoneGrid.partition(
                 buffered,
                 e -> MathHelper.func_76128_c(e.func_226277_ct_()) >> 4,
@@ -382,60 +388,159 @@ public final class MultiForgeHooks {
             }
             if (buf.lastZones > 1) {
                 for (List<List<Entity>> zones : phases) {
-                    tickZones(world, zones, consumer);
+                    int items = 0;
+                    for (List<Entity> zone : zones) {
+                        items += zone.size();
+                    }
+                    if (zones.size() < 2) {
+                        engine.metrics().addSequentialEntityTicks(items);
+                    } else {
+                        engine.metrics().addParallelEntityTicks(items);
+                    }
+                    runZones(zones, buf.cost, e -> {
+                        if (!e.field_70128_L) {
+                            world.func_217390_a(consumer, e);
+                        }
+                    });
                 }
                 return;
             }
         }
 
         engine.metrics().addSequentialEntityTicks(count);
+        long start = System.nanoTime();
         for (int i = 0; i < count; i++) {
             Entity e = buffered.get(i);
             if (!e.field_70128_L) {
                 world.func_217390_a(consumer, e);
             }
         }
+        buf.cost.record(count, System.nanoTime() - start);
     }
 
-    /** Ticks zones that are far enough apart to run together. */
-    private static void tickZones(ServerWorld world, List<List<Entity>> zones, Consumer<Entity> consumer) {
-        MultiForgeEngine engine = MultiForgeEngine.get();
+    /**
+     * Ticks zones that are far enough apart to run together. A failing object is logged and
+     * skipped; it does not take the rest of its zone with it.
+     */
+    private static <T> void runZones(List<List<T>> zones, CostEstimate cost, Consumer<T> tick) {
         if (zones.size() < 2) {
-            for (List<Entity> zone : zones) {
-                engine.metrics().addSequentialEntityTicks(zone.size());
-                for (Entity e : zone) {
-                    if (!e.field_70128_L) {
-                        world.func_217390_a(consumer, e);
-                    }
+            long start = System.nanoTime();
+            long items = 0L;
+            for (List<T> zone : zones) {
+                for (T item : zone) {
+                    tick.accept(item);
+                    items++;
                 }
             }
+            cost.record(items, System.nanoTime() - start);
             return;
         }
+        MultiForgeEngine engine = MultiForgeEngine.get();
         ZoneGuard guard = ZoneGuard.get();
         List<Runnable> tasks = new ArrayList<>(zones.size());
-        for (List<Entity> zone : zones) {
-            engine.metrics().addParallelEntityTicks(zone.size());
+        for (List<T> zone : zones) {
             tasks.add(() -> {
+                long start = System.nanoTime();
                 for (int i = 0; i < zone.size(); i++) {
-                    Entity e = zone.get(i);
-                    if (!e.field_70128_L) {
-                        try {
-                            world.func_217390_a(consumer, e);
-                        } catch (Throwable t) {
-                            engine.executor().handleWorkerException("Entity tick of " + e, t);
-                        } finally {
-                            guard.releaseAll();
-                        }
+                    T item = zone.get(i);
+                    try {
+                        tick.accept(item);
+                    } catch (Throwable t) {
+                        engine.executor().handleWorkerException("Tick of " + item, t);
+                    } finally {
+                        guard.releaseAll();
                     }
                     guard.safepoint();
                 }
+                cost.record(zone.size(), System.nanoTime() - start);
             });
         }
         guard.run(tasks, engine.executor().zonePool());
     }
 
+    private static final Map<World, BlockBuffer> BLOCK_BUFFERS =
+        Collections.synchronizedMap(new IdentityHashMap<>());
+
+    /** Called instead of a block entity's tick; true if it was postponed or already ticked. */
+    private static boolean tryBufferBlockEntity(World world, ITickableTileEntity ticking) {
+        MultiForgeEngine engine = MultiForgeEngine.get();
+        if (!(world instanceof ServerWorld) || !engine.config().enabled || !engine.config().parallelBlockEntities
+            || !(ticking instanceof TileEntity)) {
+            return false;
+        }
+        TileEntity tile = (TileEntity) ticking;
+        ResourceLocation type = tile.func_200662_C().getRegistryName();
+        // Other mods' machines may share anything at all. Bee hives move bees through points of
+        // interest, and end gateways teleport.
+        if (type == null || !"minecraft".equals(type.func_110624_b())
+            || "beehive".equals(type.func_110623_a()) || "end_gateway".equals(type.func_110623_a())) {
+            return false;
+        }
+        BlockBuffer buf = BLOCK_BUFFERS.computeIfAbsent(world, w -> new BlockBuffer());
+        buf.eligible++;
+        if (buf.lastEligible < engine.config().blockEntityParallelThreshold
+            || !buf.cost.worthSplitting(buf.lastEligible, engine.config().minParallelMillis)) {
+            // Time one tick in 64 so that the estimate follows the load while running serially.
+            if ((buf.eligible & 63) != 0) {
+                return false;
+            }
+            long start = System.nanoTime();
+            ticking.func_73660_a();
+            buf.cost.record(1L, System.nanoTime() - start);
+            return true;
+        }
+        buf.tiles.add(tile);
+        return true;
+    }
+
+    public static void tickBlockEntity(World world, ITickableTileEntity ticking) {
+        if (!tryBufferBlockEntity(world, ticking)) {
+            ticking.func_73660_a();
+        }
+    }
+
+    /** Runs the postponed block entity ticks, zone by zone. */
+    public static void flushBlockEntities(World world) {
+        BlockBuffer buf = BLOCK_BUFFERS.get(world);
+        if (buf == null) {
+            return;
+        }
+        buf.lastEligible = buf.eligible;
+        buf.eligible = 0;
+        if (buf.tiles.isEmpty()) {
+            return;
+        }
+        MultiForgeEngine engine = MultiForgeEngine.get();
+        List<List<List<TileEntity>>> phases = ZoneGrid.partition(
+            buf.tiles,
+            tile -> tile.func_174877_v().func_177958_n() >> 4,
+            tile -> tile.func_174877_v().func_177952_p() >> 4,
+            engine.config().zoneChunks);
+        try {
+            for (List<List<TileEntity>> zones : phases) {
+                runZones(zones, buf.cost, tile -> {
+                    if (!tile.func_145837_r()) {
+                        ((ITickableTileEntity) tile).func_73660_a();
+                        tile.func_222814_r();
+                    }
+                });
+            }
+            engine.metrics().addParallelBlockEntityTicks(buf.tiles.size());
+        } finally {
+            buf.tiles.clear();
+        }
+    }
+
+    private static final class BlockBuffer {
+        final List<TileEntity> tiles = new ArrayList<>();
+        final CostEstimate cost = new CostEstimate();
+        int eligible;
+        int lastEligible;
+    }
+
     private static final class EntityBuffer {
         final List<Entity> entities = new ArrayList<>();
+        final CostEstimate cost = new CostEstimate();
         /** Eligible entities seen this tick and in the previous one. */
         int eligible;
         int lastEligible;

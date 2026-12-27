@@ -30,6 +30,7 @@ public final class MultiForgeConfig {
 
     public int zoneThreads = 0; // 0 = auto: cores - 1
     public int zoneChunks = 3; // side of a zone, in chunks
+    public double trackingStepBlocks = 4.0; // 0 = as vanilla
     public double minParallelMillis = 2.0;
     public int computeWorkerThreads = 0; // 0 = auto: cores
 
@@ -140,6 +141,7 @@ public final class MultiForgeConfig {
         zoneThreads = Math.max(0, getInt(kv, "zones.zoneThreads", zoneThreads));
         minParallelMillis = Math.max(0.0, getDouble(kv, "zones.minParallelMillis", minParallelMillis));
         zoneChunks = Math.max(2, Math.min(32, getInt(kv, "zones.zoneChunks", zoneChunks)));
+        trackingStepBlocks = Math.max(0.0, Math.min(16.0, getDouble(kv, "zones.trackingStepBlocks", trackingStepBlocks)));
         computeWorkerThreads = Math.max(0, getInt(kv, "threading.computeWorkerThreads", computeWorkerThreads));
         regionTimeoutMs = Math.max(1000L, getLong(kv, "threading.regionTimeoutMs", regionTimeoutMs));
         nativeBackendEnabled = getBool(kv, "native.nativeBackendEnabled", nativeBackendEnabled);
@@ -196,6 +198,8 @@ public final class MultiForgeConfig {
         sb.append("zoneThreads = ").append(zoneThreads).append("\n");
         sb.append("# Side of a zone in chunks (2-32). Zones that tick together are this far apart.\n");
         sb.append("zoneChunks = ").append(zoneChunks).append("\n");
+        sb.append("# A player's view of entities is redone after moving this far; 0 = every movement packet\n");
+        sb.append("trackingStepBlocks = ").append(trackingStepBlocks).append("\n");
         sb.append("# Work expected to take less than this stays on the server thread\n");
         sb.append("minParallelMillis = ").append(minParallelMillis).append("\n\n");
 

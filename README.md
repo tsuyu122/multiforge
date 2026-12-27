@@ -55,7 +55,21 @@ No player dropped and nothing was logged as an error.
 
 Forty bot players that keep teleporting between mob arenas, never-generated land and the Nether, with TNT, villagers and mass mob deaths. On 1.16.5 and 1.21.1, eight minutes each ended with no dropped player, no logged error and no crash ([`tests/soak_116.py`](tests/soak_116.py), [`tests/soak_1211.py`](tests/soak_1211.py)). Eight minutes is not proof of long-term stability.
 
-The speed result in this scene is weak. One six-minute run each on 1.16.5, median of the per-minute mean tick times: unmodified Forge 145 ms, MultiForge 119 ms (about 1.2x). Both are far from the 50 ms needed for 20 TPS. When players keep exploring, most of the tick is work that MultiForge does not parallelize.
+In this scene both servers stay far below 20 TPS. Ticks actually run per second of wall clock on 1.16.5 (four-minute runs, i5-12400F):
+
+| Server | Real TPS | Runs |
+| --- | --- | --- |
+| Unmodified Forge | 4.9 | 1 |
+| MultiForge without the tracking change below | 5.8 | 1 |
+| MultiForge | 6.4 and 6.6 | 2 |
+
+So about 1.3x, and not playable either way: most of the work here is not parallelized.
+
+#### Entity tracking when players move
+
+The game rechecks every entity in the world for each movement packet of each player. A profile of the scene above had this at 24% of the server thread. MultiForge redoes it only after the player has moved 4 blocks, changed chunk or sent 20 packets, which brought it to 6.5%. Entities that move are still updated every tick. An entity standing still at the edge of the tracking range can appear a few blocks later than in vanilla; `trackingStepBlocks=0` restores vanilla behaviour.
+
+The tables above and below are **tick times**. They leave out player packet handling, which runs between ticks, so real TPS under load is lower than the tick time suggests.
 
 #### With a 470-mod pack
 

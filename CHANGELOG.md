@@ -18,6 +18,7 @@ Pre-release for 1.16.5, 1.18.2, 1.20.1 and 1.21.1.
 - 1.18.2, 1.20.1 and 1.21.1: vanilla entities tick in parallel zones, with a game test that measures it.
 - Deaths run on the server thread, so other mods' death events are not called on a worker.
 - Fixed a crash with connected players: zones corrupted the village (point of interest) index.
+- A player's view of the entities is redone after moving a few blocks instead of on every movement packet (`trackingStepBlocks`).
 
 ## [1.10.0] - 2026-12-24
 

@@ -7,6 +7,7 @@ usage: python soak_116.py [--minutes 8] [--players 40]
 import argparse
 import os
 import random
+import re
 import shutil
 import subprocess
 import sys
@@ -17,6 +18,10 @@ import ab_bench as ab  # noqa: E402
 import bots  # noqa: E402
 import soak_1211 as soak  # noqa: E402
 import zone_bench as zb  # noqa: E402
+
+
+def game_time(rc):
+    return int(re.search(r"(\d+)", rc.cmd("time query gametime")).group(1))
 
 
 def main():
@@ -34,6 +39,10 @@ def main():
     for folder in ("world", "config", "crash-reports"):
         shutil.rmtree(os.path.join(ab.TEST_DIR, folder), ignore_errors=True)
     ab.write_props()
+    if os.environ.get("TRACKING_STEP"):
+        os.makedirs(os.path.join(ab.TEST_DIR, "config"), exist_ok=True)
+        with open(os.path.join(ab.TEST_DIR, "config", "multiforge.toml"), "w") as config:
+            config.write("[zones]\ntrackingStepBlocks = %s\n" % os.environ["TRACKING_STEP"])
 
     log_path = os.path.join(ab.TEST_DIR, "soak.log")
     failure = None
@@ -51,6 +60,8 @@ def main():
                 soak.move_player(rc, rng, bot.name_)
             end = time.time() + args.minutes * 60
             minute = time.time() + 60
+            # Ticks per second of wall clock: packet handling runs between ticks, outside "mean tick time".
+            began, first = time.time(), game_time(rc)
             while time.time() < end:
                 soak.summon_round(rc, rng)
                 for bot in rng.sample(players, 8):
@@ -62,6 +73,7 @@ def main():
                     minute += 60
                     print("left %4.1f min | %.1f ms | dropped %d" % (
                         (end - time.time()) / 60, zb.mean_tick_ms(rc), sum(1 for b in players if b.error)), flush=True)
+            print("real TPS %.2f" % ((game_time(rc) - first) / (time.time() - began)), flush=True)
             if not os.environ.get("STOCK"):
                 print(rc.cmd("multiforge status").strip(), flush=True)
             dropped = ["%s %s" % (b.name_, b.error) for b in players if b.error]

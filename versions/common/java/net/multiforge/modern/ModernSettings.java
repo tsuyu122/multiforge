@@ -25,6 +25,8 @@ public final class ModernSettings {
     public volatile boolean parallelEntities = true;
     public int zoneChunks = 3;
     public double minParallelMillis = 2.0;
+    /** A player's view of entities is redone after moving this far; 0 = every movement packet. */
+    public double trackingStepBlocks = 4.0;
 
     /** Reads the file, creating it with defaults if missing. An existing file is never rewritten. */
     public static ModernSettings load(Path path) {
@@ -55,7 +57,9 @@ public final class ModernSettings {
                         + "# 1.21.1 only: tick vanilla mobs, items and projectiles in parallel zones\n"
                         + "parallelEntities=true\n"
                         + "zoneChunks=3\n"
-                        + "minParallelMillis=2.0\n");
+                        + "minParallelMillis=2.0\n"
+                        + "# A player's view of entities is redone after moving this far; 0 = every movement packet\n"
+                        + "trackingStepBlocks=4.0\n");
                 }
             }
         } catch (IOException e) {
@@ -77,6 +81,8 @@ public final class ModernSettings {
         try {
             zoneChunks = Math.max(2, Math.min(32, Integer.parseInt(p.getProperty("zoneChunks", String.valueOf(zoneChunks)).trim())));
             minParallelMillis = Math.max(0.0, Double.parseDouble(p.getProperty("minParallelMillis", String.valueOf(minParallelMillis)).trim()));
+            trackingStepBlocks = Math.max(0.0, Math.min(16.0,
+                Double.parseDouble(p.getProperty("trackingStepBlocks", String.valueOf(trackingStepBlocks)).trim())));
             parallelExposure = Boolean.parseBoolean(p.getProperty("parallelExposure", String.valueOf(parallelExposure)).trim());
             minExposureEntities = Math.max(2, Integer.parseInt(p.getProperty("minExposureEntities", String.valueOf(minExposureEntities)).trim()));
             minExplosionRadius = Float.parseFloat(p.getProperty("minExplosionRadius", String.valueOf(minExplosionRadius)).trim());

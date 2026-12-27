@@ -6,6 +6,7 @@
   "refmap": "multiforge.refmap.json",
   "mixins": ["ExplosionMixin", "ZoneChunkCacheMixin", "ZoneChunkMapMixin", "ZoneEntityLookupMixin", "ZoneLevelLockMixin", "ZoneLevelMixin", "ZoneLevelTicksMixin", "ZoneLivingMixin",
     "ZonePoiMixin",
+    "TrackingMoveMixin",
     "ZonePoiStorageMixin", "ZoneMultiMapMixin", "ZoneSectionCallbackMixin", "ZoneSectionManagerMixin", "ZoneSectionStorageMixin", "ZoneServerLevelLockMixin", "ZoneServerLevelMixin"],
   "injectors": { "defaultRequire": 1 }
 }

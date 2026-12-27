@@ -41,12 +41,56 @@ def text(value):
     return varint(len(raw)) + raw
 
 
+def read_text(data, pos):
+    length, pos = read_varint(data, pos)
+    return data[pos:pos + length].decode("utf-8"), pos + length
+
+
+def fml_reply(data):
+    """Answers Forge's login handshake (FML2) the way a client with identical mods would.
+
+    Returns the plugin response body, or None for a message outside the login wrapper.
+    """
+    channel, pos = read_text(data, 0)
+    if channel != "fml:loginwrapper":
+        return None
+    target, pos = read_text(data, pos)
+    _, pos = read_varint(data, pos)  # payload length
+    # A mod's own login message is answered with Forge's acknowledgement as well: the server
+    # only needs the message's number back to stop waiting for it.
+    kind = data[pos] if target == "fml:handshake" else None
+    pos += 1
+    if kind == 1:  # server mod list: mods, channels with versions, registry names
+        count, pos = read_varint(data, pos)
+        mods = []
+        for _ in range(count):
+            name, pos = read_text(data, pos)
+            mods.append(name)
+        count, pos = read_varint(data, pos)
+        channels = []
+        for _ in range(count):
+            name, pos = read_text(data, pos)
+            version, pos = read_text(data, pos)
+            channels.append((name, version))
+        reply = bytearray([2]) + varint(len(mods))
+        for name in mods:
+            reply += text(name)
+        reply += varint(len(channels))
+        for name, version in channels:
+            reply += text(name) + text(version)
+        reply += varint(0)  # no registry markers: the client has nothing cached
+    else:  # registry and config data: acknowledge
+        reply = bytearray([99])
+    return text("fml:handshake") + varint(len(reply)) + bytes(reply)
+
+
 class Bot(threading.Thread):
-    def __init__(self, name, port=25566, radius=12.0):
+    def __init__(self, name, port=25566, radius=12.0, forge=False):
         super().__init__(daemon=True)
         self.name_ = name
         self.port = port
         self.radius = radius
+        self.forge = forge
         self.threshold = -1
         self.playing = False
         self.position = None
@@ -97,9 +141,9 @@ class Bot(threading.Thread):
 
     def run(self):
         try:
-            self.sock = socket.create_connection(("127.0.0.1", self.port), timeout=60)
+            self.sock = socket.create_connection(("127.0.0.1", self.port), timeout=180)
             self.stream = self.sock.makefile("rb", 1 << 16)
-            self._send(0x00, varint(PROTOCOL) + text("127.0.0.1") + struct.pack(">H", self.port) + varint(2))
+            self._send(0x00, varint(PROTOCOL) + text("127.0.0.1\0FML2\0" if self.forge else "127.0.0.1") + struct.pack(">H", self.port) + varint(2))
             self._send(0x00, text(self.name_))
             while True:
                 packet, data = self._read_packet()
@@ -109,9 +153,9 @@ class Bot(threading.Thread):
                     self.playing = True
                     break
                 elif packet == 0x04:
-                    # Forge asks for mod channels; a vanilla client answers "not understood".
-                    message = read_varint(data, 0)[0]
-                    self._send(0x02, varint(message) + b"\x00")
+                    message, pos = read_varint(data, 0)
+                    reply = fml_reply(data[pos:]) if self.forge else None
+                    self._send(0x02, varint(message) + (b"\x00" if reply is None else b"\x01" + reply))
                 elif packet == 0x00:
                     raise ConnectionError("login refused: " + data.decode("utf-8", "replace"))
             walker = threading.Thread(target=self._walk, daemon=True)
@@ -170,12 +214,12 @@ class Bot(threading.Thread):
             pass
 
 
-def join(count, port=25566, prefix="Bot"):
+def join(count, port=25566, prefix="Bot", forge=False):
     bots = []
     for i in range(count):
-        bot = Bot("%s%02d" % (prefix, i), port)
+        bot = Bot("%s%02d" % (prefix, i), port, forge=forge)
         bot.start()
-        if not bot.joined.wait(30) or bot.error:
+        if not bot.joined.wait(150) or bot.error:
             raise RuntimeError("%s could not join: %s" % (bot.name_, bot.error or "timeout"))
         bots.append(bot)
         time.sleep(0.2)

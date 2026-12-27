@@ -9,6 +9,8 @@ items each. At the end of a run every item is counted; one lost or duplicated it
 
   MULTIFORGE_TEST_DIR  a Forge 1.16.5 server folder
   JAVA21_BIN           the java executable
+  JAVA8_BIN            run the server on this Java 8 instead
+  MODPACK_MODS         optional folder of mods installed on both sides
   python tests/zone_bench.py [--runs 3] [--mobs 250] [--seconds 30]
 """
 import argparse
@@ -24,6 +26,11 @@ sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
 import ab_bench as ab  # noqa: E402
 import bots  # noqa: E402
 
+if os.environ.get("JAVA8_BIN"):
+    # Most 1.16.5 modpacks only start on Java 8, which takes none of the Java 21 flags.
+    ab.JAVA_CMD[:] = [os.environ["JAVA8_BIN"], "-Xms2G", "-Xmx" + os.environ.get("SERVER_XMX", "6G"),
+                      "-jar", "forge-1.16.5-36.2.39.jar", "nogui"]
+
 CENTRES = [(-480, -480), (480, -480), (-480, 480), (480, 480)]
 MOBS = ["zombie", "skeleton", "cow", "pig", "sheep", "chicken", "spider", "iron_golem"]
 BAD = re.compile(r"/ERROR\]|/FATAL\]|Exception in worker|Watchdog|ConcurrentModification"
@@ -33,13 +40,18 @@ BAD = re.compile(r"/ERROR\]|/FATAL\]|Exception in worker|Watchdog|ConcurrentModi
 def start(use_mod):
     mods = os.path.join(ab.TEST_DIR, "mods")
     shutil.rmtree(mods, ignore_errors=True)
-    os.makedirs(mods)
+    pack = os.environ.get("MODPACK_MODS")
+    if pack:
+        # Both sides of the A/B get the same mods.
+        shutil.copytree(pack, mods)
+    else:
+        os.makedirs(mods)
     shutil.rmtree(os.path.join(ab.TEST_DIR, "config"), ignore_errors=True)
     if use_mod:
         shutil.copy2(ab.MOD_JAR, mods)
     log = open(os.path.join(ab.TEST_DIR, "zone_%s.log" % ("mod" if use_mod else "stock")), "w")
     proc = subprocess.Popen(ab.JAVA_CMD, cwd=ab.TEST_DIR, stdout=log, stderr=subprocess.STDOUT)
-    rc, _ = ab.wait_for_rcon(proc, timeout=240)
+    rc, _ = ab.wait_for_rcon(proc, timeout=600)
     return proc, rc, log
 
 
@@ -91,7 +103,7 @@ def count_items(rc, per_area):
 
 def join_players(rc, count):
     """Spreads the players over the four platforms, where mobs can reach and attack them."""
-    players = bots.join(count)
+    players = bots.join(count, forge=bool(os.environ.get("MODPACK_MODS")))
     for i, bot in enumerate(players):
         x, z = CENTRES[i % len(CENTRES)]
         rc.cmd("gamemode survival " + bot.name_)

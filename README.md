@@ -46,7 +46,7 @@ The scenes are in [`tests/zone_bench.py`](tests/zone_bench.py). "Players" are sc
 
 ### Mods
 
-A mod's own entities and machines are not moved off the server thread, so they behave as on stock Forge and get no speedup yet. Mods can still react to events fired while vanilla mobs tick on a worker thread, and not every mod is written for that. A 193-mod 1.16.5 pack ran with the same error lines as stock Forge and no worker errors, in a short test without players. **Create was not in that pack and has not been tested. Create Aeronautics is a 1.21.1 NeoForge mod, where MultiForge does not yet tick entities in parallel.**
+A mod's own entities and machines are not moved off the server thread, so they behave as on stock Forge and get no speedup yet. Mods can still react to events fired while vanilla mobs tick on a worker thread, and not every mod is written for that. A 193-mod 1.16.5 pack ran with the same error lines as stock Forge and no worker errors, in a short test without players. **Create was not in that pack and has not been tested. Create Aeronautics is a 1.21.1 NeoForge mod, where MultiForge does not yet tick entities in parallel.** Details in [COMPATIBILITY.md](COMPATIBILITY.md).
 
 ## How it works
 

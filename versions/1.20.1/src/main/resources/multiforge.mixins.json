@@ -4,6 +4,8 @@
   "package": "net.multiforge.forge.mixin",
   "compatibilityLevel": "JAVA_17",
   "refmap": "multiforge.refmap.json",
-  "mixins": ["ExplosionMixin", "ZoneChunkCacheMixin", "ZoneChunkMapMixin", "ZoneEntityLookupMixin", "ZoneLevelLockMixin", "ZoneLevelMixin", "ZoneLevelTicksMixin", "ZoneLivingMixin", "ZoneMultiMapMixin", "ZoneNeighborUpdaterMixin", "ZoneSectionCallbackMixin", "ZoneSectionManagerMixin", "ZoneSectionStorageMixin", "ZoneServerLevelLockMixin", "ZoneServerLevelMixin"],
+  "mixins": ["ExplosionMixin", "ZoneChunkCacheMixin", "ZoneChunkMapMixin", "ZoneEntityLookupMixin", "ZoneLevelLockMixin", "ZoneLevelMixin", "ZoneLevelTicksMixin", "ZoneLivingMixin",
+    "ZonePoiMixin",
+    "ZonePoiStorageMixin", "ZoneMultiMapMixin", "ZoneNeighborUpdaterMixin", "ZoneSectionCallbackMixin", "ZoneSectionManagerMixin", "ZoneSectionStorageMixin", "ZoneServerLevelLockMixin", "ZoneServerLevelMixin"],
   "injectors": { "defaultRequire": 1 }
 }

@@ -12,6 +12,8 @@
     "WorldMixin",
     "ZoneEntityMixin",
     "ZoneLivingMixin",
+    "ZonePoiMixin",
+    "ZonePoiStorageMixin",
     "ZoneMultiMapMixin",
     "ZoneServerWorldMixin",
     "ZoneTickListMixin",

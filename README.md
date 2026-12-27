@@ -31,6 +31,17 @@ With the zone mixins removed entirely the same scene measured 26.6 ms (1.18.2), 
 
 Reproduce with `gradlew runGameTestServer -Pload=500` in [`versions/<version>`](versions/) (`-Pload` is mobs per platform; delete `run/world` between runs).
 
+#### With 40 connected players
+
+Bot players spread over the four mob platforms, each build against the unmodified server, two alternating runs each on fresh or identical worlds (i5-12400F). Mean tick time:
+
+| Version | Unmodified | MultiForge | | Entities |
+| --- | --- | --- | --- | --- |
+| 1.16.5 | 64.8 ms | 45.1 ms | 1.44x | ~2650 |
+| 1.21.1 | 55.0 ms | 37.4 ms | 1.47x | ~2200 |
+
+No player dropped and nothing was logged as an error. The gain is smaller than without players because sending the world to them still happens on one thread. Each run measures under a minute. Reproduce with [`tests/players_1211.py`](tests/players_1211.py) and [`tests/zone_bench.py`](tests/zone_bench.py).
+
 #### With a 470-mod pack
 
 The 1.21.1 jar on a normal NeoForge server with All The Mods 10 (470 mods, Create 6.0.10 among them), about 2000 vanilla mobs, no players, zones switched off and on in the same world:
@@ -38,11 +49,12 @@ The 1.21.1 jar on a normal NeoForge server with All The Mods 10 (470 mods, Creat
 | Run | Zones off | Zones on | |
 | --- | --- | --- | --- |
 | 1 (first alpha.1 jar) | 90.1 ms | 42.8 ms | 2.11x |
-| 2 (current jar) | 78.3 ms | 33.1 ms | 2.36x |
+| 2 | 78.3 ms | 33.1 ms | 2.36x |
+| 3 (current jar) | 72.2 ms | 32.7 ms | 2.21x |
 
 No zone worker errors. The mods' own machines were not running, so this says nothing about speeding them up. Reproduce with [`tests/modpack_1211.py`](tests/modpack_1211.py).
 
-**Not tested:** the 1.18.2 and 1.20.1 jars outside the development environment, connected players on 1.18+, Create contraptions, Create Aeronautics, long sessions. Back up your world.
+**Not tested:** the 1.18.2 and 1.20.1 jars outside the development environment, connected players on 1.18.2 and 1.20.1, Create contraptions, Create Aeronautics, long sessions. Back up your world.
 
 The rest of this page describes the **1.16.5** build.
 

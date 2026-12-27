@@ -3,7 +3,6 @@ package net.multiforge.modern;
 import java.nio.file.Paths;
 import net.multiforge.core.MultiForgeConfig;
 import net.multiforge.core.metrics.TickMetrics;
-import net.multiforge.core.region.AdaptiveRegionTree;
 import net.multiforge.core.scheduler.AdaptiveTickExecutor;
 
 /** Settings, metrics and worker pool shared by the 1.18+ builds. */
@@ -22,7 +21,7 @@ public final class ModernEngine {
         config.computeWorkerThreads = settings.computeThreads;
         config.regionTimeoutMs = settings.timeoutMs;
         this.threads = config.effectiveComputeThreads();
-        this.executor = new AdaptiveTickExecutor(config, new AdaptiveRegionTree(config), metrics);
+        this.executor = new AdaptiveTickExecutor(config, metrics);
     }
 
     public static synchronized ModernEngine get() {

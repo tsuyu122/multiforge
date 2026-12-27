@@ -51,6 +51,12 @@ On 1.18.2 and 1.20.1 the same 40-player scene ran on each development server, wi
 
 No player dropped and nothing was logged as an error.
 
+#### Stress runs, and where it helps little
+
+Forty bot players that keep teleporting between mob arenas, never-generated land and the Nether, with TNT, villagers and mass mob deaths. On 1.16.5 and 1.21.1, eight minutes each ended with no dropped player, no logged error and no crash ([`tests/soak_116.py`](tests/soak_116.py), [`tests/soak_1211.py`](tests/soak_1211.py)). Eight minutes is not proof of long-term stability.
+
+The speed result in this scene is weak. One six-minute run each on 1.16.5, median of the per-minute mean tick times: unmodified Forge 145 ms, MultiForge 119 ms (about 1.2x). Both are far from the 50 ms needed for 20 TPS. When players keep exploring, most of the tick is work that MultiForge does not parallelize.
+
 #### With a 470-mod pack
 
 The 1.21.1 jar on a normal NeoForge server with All The Mods 10 (470 mods, Create 6.0.10 among them), about 2000 vanilla mobs, no players, zones switched off and on in the same world:

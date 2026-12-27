@@ -3,6 +3,6 @@
   "minVersion": "0.8",
   "package": "net.multiforge.neoforge.mixin",
   "compatibilityLevel": "JAVA_21",
-  "mixins": ["ExplosionMixin"],
+  "mixins": ["ExplosionMixin", "ZoneServerLevelMixin", "ZoneLevelMixin", "ZoneChunkCacheMixin", "ZoneSectionStorageMixin", "ZoneMultiMapMixin", "ZoneLevelLockMixin", "ZoneServerLevelLockMixin", "ZoneSectionManagerMixin", "ZoneSectionCallbackMixin", "ZoneLevelTicksMixin", "ZoneNeighborUpdaterMixin", "ZoneChunkMapMixin", "ZoneEntityLookupMixin", "ZoneLivingMixin"],
   "injectors": { "defaultRequire": 1 }
 }

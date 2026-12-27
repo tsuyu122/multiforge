@@ -37,6 +37,9 @@ neoForge {
         }
         gameTestServer {
             type = 'gameTestServer'
+            if (project.hasProperty('load')) {
+                systemProperty 'multiforge.load', project.property('load')
+            }
         }
     }
     mods {

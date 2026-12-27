@@ -8,13 +8,14 @@ The format follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/), and
 
 ## [2.0.0-alpha.1] - 2026-12-27
 
-Pre-release, 1.16.5 only.
+Pre-release, 1.16.5 and 1.21.1.
 
 - Vanilla entities and mob AI tick in parallel, zone by zone; on by default.
 - Replaced the spatial region tree and its timeout circuit breaker with a zone grid and a single world lock with server-thread hand-off.
 - Parallel work is skipped when its measured cost is too low to pay off.
 - Optional parallel vanilla block entities, off by default.
 - Load test with scripted players and optional modpack (`tests/zone_bench.py`).
+- NeoForge 1.21.1: vanilla entities tick in parallel zones, with a game test that measures it.
 
 ## [1.10.0] - 2026-12-24
 

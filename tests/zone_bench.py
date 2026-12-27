@@ -10,6 +10,7 @@ items each. At the end of a run every item is counted; one lost or duplicated it
   MULTIFORGE_TEST_DIR  a Forge 1.16.5 server folder
   JAVA21_BIN           the java executable
   JAVA8_BIN            run the server on this Java 8 instead
+  REUSE_WORLD          keep the existing world_clean instead of generating it again
   MODPACK_MODS         optional folder of mods installed on both sides
   python tests/zone_bench.py [--runs 3] [--mobs 250] [--seconds 30]
 """
@@ -173,7 +174,8 @@ def main():
     args = parser.parse_args()
 
     if not os.path.exists(os.path.join(ab.TEST_DIR, "world_clean")):
-        ab.prepare_snapshot()
+        if not (os.environ.get("REUSE_WORLD") and os.path.isdir(os.path.join(ab.TEST_DIR, "world_clean"))):
+            ab.prepare_snapshot()
     ab.write_props()
 
     results = {False: [], True: []}

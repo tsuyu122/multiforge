@@ -48,7 +48,11 @@ minecraft {
             }
         }
         server { args '--nogui' }
-        gameTestServer { }
+        gameTestServer {
+            if (project.hasProperty('load')) {
+                property 'multiforge.load', project.property('load')
+            }
+        }
     }
 }
 

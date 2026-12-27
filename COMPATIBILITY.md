@@ -22,6 +22,7 @@ So a mod-heavy world where the lag comes from machines or modded mobs gets **no 
 | --- | --- |
 | Create (1.16.5) | Not in the tested pack |
 | Create Aeronautics | A NeoForge 1.21.1 mod that changes entity movement and collision. The 1.21.1 zone engine has not been run with it or with any other mod |
+| 1.18.2, 1.20.1, 1.21.1 released jars on a normal server | Only run in the development environment |
 | Any modpack with players connected | The scripted test players disconnect from the modpack server on stock Forge too |
 | Long sessions, save and restart under load | |
 
@@ -30,6 +31,6 @@ So a mod-heavy world where the lag comes from machines or modded mobs gets **no 
 - Parallel vanilla block entities (hoppers): slower than serial, so off by default.
 - Splitting the per-player entity tracking sweep across threads: with 40 players, median tick time 46.4 ms off and 47.5 ms on (four runs each). Not included.
 
-## 1.21.1 zone engine
+## 1.18.2, 1.20.1 and 1.21.1 zone engine
 
-Tested only on NeoForge's game test server with vanilla mobs and no players: eight runs, up to about 8900 entities, no errors in the zone workers. The same rules as above apply: only `minecraft:` entities leave the server thread, and event listeners of other mods can be called on a worker thread. Block entities are not parallelized.
+Tested only on the game test server with vanilla mobs and no players, with no errors in the zone workers. The same rules as above apply: only `minecraft:` entities leave the server thread, and event listeners of other mods can be called on a worker thread. Block entities are not parallelized.

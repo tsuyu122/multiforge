@@ -2,34 +2,36 @@
 
 Server-only Forge/NeoForge mod for servers with many cores and a low clock. Clients don't need it, and it doesn't patch the server jar.
 
-**2.0.0-alpha (1.16.5 and 1.21.1):** the world is cut into small square zones, and zones that don't touch tick their vanilla mobs, animals, items and projectiles at the same time. It is an alpha: back up your world.
+**2.0.0-alpha:** the world is cut into small square zones, and zones that don't touch tick their vanilla mobs, animals, items and projectiles at the same time. It is an alpha: back up your world.
 
 ## Supported versions
 
 | Minecraft | Loader | Java | Parallel explosions | Parallel entities and mob AI | Release |
 | --- | --- | --- | --- | --- | --- |
 | 1.16.5 | Forge 36.2.39+ | 8+ | yes | yes | [2.0.0-alpha.1](https://github.com/tsuyu122/multiforge/releases/tag/v2.0.0-alpha.1) (pre-release) |
-| 1.18.2 | Forge 40+ | 17 | yes | not yet | 1.10.0 |
-| 1.20.1 | Forge 47+ | 17 | yes | not yet | 1.10.0 |
+| 1.18.2 | Forge 40+ | 17 | yes | yes | [2.0.0-alpha.1](https://github.com/tsuyu122/multiforge/releases/tag/v2.0.0-alpha.1) (pre-release) |
+| 1.20.1 | Forge 47+ | 17 | yes | yes | [2.0.0-alpha.1](https://github.com/tsuyu122/multiforge/releases/tag/v2.0.0-alpha.1) (pre-release) |
 | 1.21.1 | NeoForge 21.1+ | 21 | yes | yes | [2.0.0-alpha.1](https://github.com/tsuyu122/multiforge/releases/tag/v2.0.0-alpha.1) (pre-release) |
 
-The 1.18.2 and 1.20.1 builds only parallelize explosions. Source of the 1.18+ builds: [`versions/`](versions/).
+Source of the 1.18+ builds: [`versions/`](versions/).
 
-### 1.21.1
+### 1.18.2, 1.20.1 and 1.21.1
 
 Vanilla mobs, animals, items and projectiles tick in parallel zones. Settings are in `config/multiforge.properties`; `parallelEntities=false` turns it off.
 
-Measured on NeoForge's game test server (i5-12400F, 12 threads), mobs on four platforms, **no players**, zones switched on and off in alternating windows of the same world:
+Measured on each loader's game test server (i5-12400F, 12 threads), mobs on four platforms, **no players**, zones switched on and off in alternating windows of the same world. Median tick time, about 2100 to 2400 entities:
 
-| Entities | Zones off | Zones on | |
+| Version | Zones off | Zones on | |
 | --- | --- | --- | --- |
-| about 420 | 5.0 ms | 2.6 ms | 1.9x |
-| about 2100 (median of 3 runs) | 21.3 ms | 9.3 ms | 2.3x |
-| about 3800 | 41.6 ms | 16.7 ms | 2.5x |
+| 1.18.2 (two runs) | 24.2 / 26.1 ms | 11.8 / 12.0 ms | 2.1x to 2.2x |
+| 1.20.1 (two runs) | 25.7 / 28.2 ms | 11.0 / 11.8 ms | 2.3x to 2.4x |
+| 1.21.1 (three runs) | 21.3 ms | 9.3 ms | 2.3x |
 
-Without MultiForge's zone mixins at all, the 2100-entity scene measured 24.6 and 20.3 ms in two runs. Reproduce with `gradlew runGameTestServer -Pload=500` in [`versions/1.21.1`](versions/1.21.1/) (`-Pload` is mobs per platform; delete `run/world` between runs).
+With the zone mixins removed entirely the same scene measured 26.6 ms (1.18.2), 27.9 ms (1.20.1), and 24.6 and 20.3 ms (1.21.1), so the "off" column is a fair stand-in for the unmodified game. On 1.21.1, about 420 entities went from 5.0 to 2.6 ms and about 3800 from 41.6 to 16.7 ms.
 
-Not tested on 1.21.1: connected players, a production server outside the development environment, other mods, long sessions. Back up your world.
+Reproduce with `gradlew runGameTestServer -Pload=500` in [`versions/<version>`](versions/) (`-Pload` is mobs per platform; delete `run/world` between runs).
+
+**Not tested on these three:** starting the released jar on a normal (non-development) server, connected players, other mods, long sessions. Back up your world.
 
 The rest of this page describes the **1.16.5** build.
 

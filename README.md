@@ -42,6 +42,15 @@ Bot players spread over the four mob platforms, each build against the unmodifie
 
 No player dropped and nothing was logged as an error. The gain is smaller than without players because sending the world to them still happens on one thread. Each run measures under a minute. Reproduce with [`tests/players_1211.py`](tests/players_1211.py) and [`tests/zone_bench.py`](tests/zone_bench.py).
 
+On 1.18.2 and 1.20.1 the same 40-player scene ran on each development server, with the zones switched off and on in the same world (median of four windows each, [`tests/players_dev.py`](tests/players_dev.py)). These compare the two modes, not a release install:
+
+| Version | Zones off | Zones on | | Entities |
+| --- | --- | --- | --- | --- |
+| 1.18.2 | 47.8 ms | 34.3 ms | 1.40x | ~2000 |
+| 1.20.1 | 52.3 ms | 35.7 ms | 1.46x | ~2150 |
+
+No player dropped and nothing was logged as an error.
+
 #### With a 470-mod pack
 
 The 1.21.1 jar on a normal NeoForge server with All The Mods 10 (470 mods, Create 6.0.10 among them), about 2000 vanilla mobs, no players, zones switched off and on in the same world:
@@ -54,7 +63,7 @@ The 1.21.1 jar on a normal NeoForge server with All The Mods 10 (470 mods, Creat
 
 No zone worker errors. The mods' own machines were not running, so this says nothing about speeding them up. Reproduce with [`tests/modpack_1211.py`](tests/modpack_1211.py).
 
-**Not tested:** the 1.18.2 and 1.20.1 jars outside the development environment, connected players on 1.18.2 and 1.20.1, Create contraptions, Create Aeronautics, long sessions. Back up your world.
+**Not tested:** the 1.18.2 and 1.20.1 jars outside the development environment, Create contraptions, Create Aeronautics, long sessions. Back up your world.
 
 The rest of this page describes the **1.16.5** build.
 

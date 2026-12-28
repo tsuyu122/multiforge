@@ -77,7 +77,16 @@ With the corrected bots, 40 players, 1.16.5, i5-12400F, six minutes of measureme
 | 1 | stopped by the watchdog about 80 s after the first player joined | 16.5 TPS, 558 blocks walked, 6479 chunks saved |
 | 2 | 12.0 TPS, 421 blocks walked, 4523 chunks saved | 15.5 TPS, 497 blocks walked, 5476 chunks saved |
 
-MultiForge did better in both pairs, but **40 players exploring at once is still below 20 TPS** on this CPU. These runs have not been repeated on the Xeon.
+MultiForge did better in both pairs, but **40 players exploring at once is still below 20 TPS** on this CPU.
+
+The same test on a Xeon E5-2699 v3 (34 threads available, Linux container), two alternating runs each:
+
+| Run | Unmodified Forge | MultiForge |
+| --- | --- | --- |
+| 1 | 15.6 TPS, 496 blocks walked, 5566 chunks saved | 19.6 TPS, 906 blocks walked, 12043 chunks saved |
+| 2 | 16.0 TPS, 493 blocks walked, 5484 chunks saved | 19.5 TPS, 933 blocks walked, 12326 chunks saved |
+
+So on the Xeon the server with MultiForge stayed close to 20 TPS while players walked almost twice as far into twice as much new terrain. No player dropped and nothing was logged as an error.
 
 The teleporting stress scene described further down (1.16.5, natural spawning off) was too much for this CPU with or without the mod: **both** servers were stopped by the watchdog, MultiForge after about 11 minutes and the unmodified server after about 13 (one run each). At minute 10 MultiForge had averaged 5.7 TPS and the unmodified server 5.1. In that scene players are teleported into new land every few seconds, and most of that work is not parallelized.
 

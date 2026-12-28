@@ -7,6 +7,8 @@ import net.minecraft.sounds.SoundEvents;
 import net.minecraft.network.chat.Component;
 import net.multiforge.modern.ModernCommands;
 import net.multiforge.modern.ModernEngine;
+import org.apache.logging.log4j.LogManager;
+import net.neoforged.fml.ModList;
 import net.neoforged.bus.api.SubscribeEvent;
 import net.neoforged.fml.common.Mod;
 import net.neoforged.neoforge.common.NeoForge;
@@ -18,6 +20,12 @@ import net.neoforged.neoforge.event.server.ServerStoppedEvent;
 public final class MultiForgeMod {
 
     public MultiForgeMod() {
+        for (String physics : new String[] {"sable", "valkyrienskies"}) {
+            if (ModList.get().isLoaded(physics)) {
+                ModernEngine.blockedBy = physics;
+                LogManager.getLogger("MultiForge").warn("{} is installed: MultiForge stays off, its physics is not safe in parallel", physics);
+            }
+        }
         NeoForge.EVENT_BUS.register(this);
     }
 

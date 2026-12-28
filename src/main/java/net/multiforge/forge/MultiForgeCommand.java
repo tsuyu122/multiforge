@@ -94,6 +94,11 @@ public final class MultiForgeCommand {
     }
 
     private static int setEnabled(CommandSource source, boolean enabled) {
+        if (enabled && MultiForgeEngine.blockedBy() != null) {
+            source.func_197030_a(new StringTextComponent("[MultiForge] Stays off: " + MultiForgeEngine.blockedBy()
+                + " is installed, and its physics is not safe in parallel"), true);
+            return 0;
+        }
         MultiForgeEngine.get().config().enabled = enabled;
         source.func_197030_a(new StringTextComponent("[MultiForge] "
             + (enabled ? "Enabled" : "Disabled")

@@ -71,6 +71,10 @@ public final class ModernCommands {
     }
 
     private static int setEnabled(CommandSourceStack source, BiConsumer<CommandSourceStack, String> reply, boolean enabled) {
+        if (enabled && ModernEngine.blockedBy != null) {
+            reply.accept(source, "[MultiForge] Stays off: " + ModernEngine.blockedBy + " is installed, and its physics is not safe in parallel");
+            return 0;
+        }
         ModernEngine.get().settings().enabled = enabled;
         reply.accept(source, "[MultiForge] " + (enabled ? "Enabled" : "Disabled") + " until restart or reload");
         return 1;

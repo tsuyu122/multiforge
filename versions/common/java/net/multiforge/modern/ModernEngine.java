@@ -15,8 +15,17 @@ public final class ModernEngine {
     private final AdaptiveTickExecutor executor;
     private final int threads;
 
+    /**
+     * An installed mod whose physics breaks on workers (its collision code keeps shared state), or
+     * null. Set once by the loader entry point; MultiForge stays off while it is there.
+     */
+    public static volatile String blockedBy;
+
     private ModernEngine() {
         this.settings = ModernSettings.load(Paths.get("config", "multiforge.properties"));
+        if (blockedBy != null) {
+            settings.enabled = false;
+        }
         MultiForgeConfig config = new MultiForgeConfig();
         config.computeWorkerThreads = settings.computeThreads;
         config.regionTimeoutMs = settings.timeoutMs;

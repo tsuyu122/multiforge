@@ -217,6 +217,10 @@ A mod's own entities and machines are not moved off the server thread, so they b
 - **Only when it pays (`CostEstimate`):** work is split only when its measured cost is above `minParallelMillis`.
 - **Explosions, chunk fast path, background threads:** as in 1.10.0.
 
+## Physics mods
+
+With **Create Aeronautics / Sable** or **Valkyrien Skies** installed MultiForge turns itself off and `/multiforge enable` is refused: their entity collision is not safe in parallel (with Sable the server hung). The server then runs as if the mod were not there.
+
 ## Install
 
 Put `multiforge-1.16.5-2.0.0-alpha.1.jar` into your Forge `1.16.5` (`36.2.39+`) server's `mods/` folder.

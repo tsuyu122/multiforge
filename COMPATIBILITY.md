@@ -26,7 +26,7 @@ So a mod-heavy world where the lag comes from machines or modded mobs gets **no 
 | --- | --- |
 | Create (1.16.5) | Not in the tested pack |
 | Create pistons, gantries, elevators, trains | No test |
-| Create Aeronautics | A NeoForge 1.21.1 mod that changes entity movement and collision. The 1.21.1 zone engine has not been run with it or with any other mod |
+| Create Aeronautics (1.21.1) | **MultiForge turns itself off.** With Aeronautics 1.3.3, Sable 2.0.7 and Create 6.0.10, cows on and around 96 physics bodies hung a server with the zones on: a worker looped inside Sable's collision code while the others waited. With the zones off (the guard) the same test ran to the end |
 | 1.18.2 and 1.20.1 released jars on a normal server | Only run in the development environment |
 | Any modpack with players connected | The scripted test players disconnect from the modpack server on stock Forge too |
 | Long sessions | **Not proven stable.** In a one-hour stress run with mobs piling up, MultiForge was stopped by the watchdog on 1.16.5 (about 15 minutes, twice; unmodified Forge survived the same) and on 1.21.1 (about 23 minutes, no comparison). See the README |
@@ -34,7 +34,7 @@ So a mod-heavy world where the lag comes from machines or modded mobs gets **no 
 
 ## Valkyrien Skies pack (1.20.1)
 
-Valkyrien Skies 2.3.0-beta.5, Eureka 1.5.1-beta.3, Create 0.5.1.j and Clockwork 0.1.2 on Forge 47.4.0: the server boots with and without MultiForge. With 2000 vanilla mobs and no players the zones took the mean tick from about 25 to 13.5 ms with no worker error. **No ship was assembled and no player connected**, so ships, their physics and entities aboard are untested.
+Valkyrien Skies 2.3.0-beta.5, Eureka 1.5.1-beta.3, Create 0.5.1.j and Clockwork 0.1.2 on Forge 47.4.0: the server boots with and without MultiForge. **MultiForge now turns itself off when Valkyrien Skies is installed**: it changes entity collision like Sable does (see Create Aeronautics above), and ships could not be assembled without a player to check whether it is safe on workers. So the mod gives no speed-up with this pack. (Before the guard, 2000 vanilla mobs and no ships ran in the zones without errors.)
 
 Valkyrien Skies 2.4.x needs Create 6 and Clockwork 0.1.2 (the version on Modrinth) needs Create 0.5.1, so those two cannot be installed together, with or without MultiForge.
 

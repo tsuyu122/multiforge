@@ -26,6 +26,7 @@ import net.multiforge.core.metrics.TickMetrics;
 import net.multiforge.core.scheduler.AdaptiveTickExecutor;
 import org.apache.logging.log4j.LogManager;
 import org.apache.logging.log4j.Logger;
+import net.minecraftforge.fml.ModList;
 
 /**
  * Singleton coordinator for MultiForge 1.16.5 configuration, region tree,
@@ -58,6 +59,7 @@ public final class MultiForgeEngine {
 
     private MultiForgeEngine() {
         this.config = MultiForgeConfig.loadOrCreate(CONFIG_PATH);
+        stayOffIfBlocked();
         this.metrics = new TickMetrics();
         this.executor = new AdaptiveTickExecutor(this.config, this.metrics);
         this.computeBackend = loadBackend();
@@ -107,8 +109,30 @@ public final class MultiForgeEngine {
         }
     }
 
+    /**
+     * An installed mod whose physics breaks on workers (its collision code keeps shared state), or
+     * null. MultiForge stays off while it is there.
+     */
+    public static String blockedBy() {
+        for (String physics : new String[] {"sable", "valkyrienskies"}) {
+            if (ModList.get().isLoaded(physics)) {
+                return physics;
+            }
+        }
+        return null;
+    }
+
+    private void stayOffIfBlocked() {
+        String physics = blockedBy();
+        if (physics != null) {
+            this.config.enabled = false;
+            LOGGER.warn("[MultiForge] {} is installed: MultiForge stays off, its physics is not safe in parallel", physics);
+        }
+    }
+
     public void reloadConfig() {
         this.config.reloadFrom(CONFIG_PATH);
+        stayOffIfBlocked();
         this.executor.resizePools();
         LOGGER.info("[MultiForge] Reloaded config/multiforge.toml (enabled={}, regionParallelEntities={}, threshold={}, parallelExplosions={})",
             this.config.enabled, this.config.regionParallelEntities, this.config.entityParallelThreshold, this.config.parallelExplosions);

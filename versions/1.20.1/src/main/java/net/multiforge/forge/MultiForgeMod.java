@@ -13,6 +13,8 @@ import net.minecraftforge.fml.common.Mod;
 import net.minecraftforge.network.NetworkConstants;
 import net.multiforge.modern.ModernCommands;
 import net.multiforge.modern.ModernEngine;
+import org.apache.logging.log4j.LogManager;
+import net.minecraftforge.fml.ModList;
 
 /** Server-only entrypoint for Forge 1.20.1. */
 @Mod("multiforge")
@@ -22,6 +24,12 @@ public final class MultiForgeMod {
         // Clients do not need the mod to join.
         ModLoadingContext.get().registerExtensionPoint(IExtensionPoint.DisplayTest.class,
             () -> new IExtensionPoint.DisplayTest(() -> NetworkConstants.IGNORESERVERONLY, (remote, fromServer) -> true));
+        for (String physics : new String[] {"sable", "valkyrienskies"}) {
+            if (ModList.get().isLoaded(physics)) {
+                ModernEngine.blockedBy = physics;
+                LogManager.getLogger("MultiForge").warn("{} is installed: MultiForge stays off, its physics is not safe in parallel", physics);
+            }
+        }
         MinecraftForge.EVENT_BUS.register(this);
     }
 

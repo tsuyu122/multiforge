@@ -6,6 +6,10 @@ The format follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/), and
 
 ## [Unreleased]
 
+### Fixed
+
+- MultiForge stays off when Sable (Create Aeronautics) or Valkyrien Skies is installed. With Sable the server hung.
+
 ### Changed
 
 - 1.16.5: less overhead of the mod's own in the entity lists and in the worker-thread check. 40 players and 500 mobs per area on a Xeon E5-2699 v3: median tick 53.1 to 50.1 ms (three alternating pairs). No change to how long the server lasts with 40 players exploring.

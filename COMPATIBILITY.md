@@ -32,6 +32,12 @@ So a mod-heavy world where the lag comes from machines or modded mobs gets **no 
 | Long sessions | **Not proven stable.** In a one-hour stress run with mobs piling up, MultiForge was stopped by the watchdog on 1.16.5 (about 15 minutes, twice; unmodified Forge survived the same) and on 1.21.1 (about 23 minutes, no comparison). See the README |
 | Save and restart under load | |
 
+## Valkyrien Skies pack (1.20.1)
+
+Valkyrien Skies 2.3.0-beta.5, Eureka 1.5.1-beta.3, Create 0.5.1.j and Clockwork 0.1.2 on Forge 47.4.0: the server boots with and without MultiForge. With 2000 vanilla mobs and no players the zones took the mean tick from about 25 to 13.5 ms with no worker error. **No ship was assembled and no player connected**, so ships, their physics and entities aboard are untested.
+
+Valkyrien Skies 2.4.x needs Create 6 and Clockwork 0.1.2 (the version on Modrinth) needs Create 0.5.1, so those two cannot be installed together, with or without MultiForge.
+
 ## Measured and rejected
 
 - Parallel vanilla block entities (hoppers): slower than serial, so off by default.

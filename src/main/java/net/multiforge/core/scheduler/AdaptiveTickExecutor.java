@@ -26,7 +26,6 @@ import org.apache.logging.log4j.Logger;
 public final class AdaptiveTickExecutor implements AutoCloseable {
 
     private static final Logger LOGGER = LogManager.getLogger("MultiForge");
-    private static final ThreadLocal<Boolean> WORKER_FLAG = ThreadLocal.withInitial(() -> Boolean.FALSE);
     private static final ThreadLocal<AtomicBoolean> ABANDONED = new ThreadLocal<>();
 
     private final MultiForgeConfig config;
@@ -92,7 +91,7 @@ public final class AdaptiveTickExecutor implements AutoCloseable {
     }
 
     public static boolean isWorkerThread() {
-        return WORKER_FLAG.get();
+        return Thread.currentThread() instanceof Worker;
     }
 
     /**
@@ -198,18 +197,17 @@ public final class AdaptiveTickExecutor implements AutoCloseable {
         return this.computePool;
     }
 
+    /** A thread of either pool. Asked on very hot paths, so a type check and not a thread local. */
+    private static final class Worker extends Thread {
+        Worker(Runnable run, String name) {
+            super(run, name);
+        }
+    }
+
     private static ThreadFactory namedFactory(String prefix) {
         AtomicInteger idx = new AtomicInteger(1);
         return r -> {
-            Runnable wrapped = () -> {
-                WORKER_FLAG.set(Boolean.TRUE);
-                try {
-                    r.run();
-                } finally {
-                    WORKER_FLAG.set(Boolean.FALSE);
-                }
-            };
-            Thread t = new Thread(wrapped, prefix + idx.getAndIncrement());
+            Thread t = new Worker(r, prefix + idx.getAndIncrement());
             t.setDaemon(true);
             return t;
         };

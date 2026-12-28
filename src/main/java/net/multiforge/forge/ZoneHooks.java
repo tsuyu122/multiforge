@@ -65,7 +65,11 @@ public final class ZoneHooks {
     private static final class ClassMap extends ConcurrentHashMap<Class<?>, List<Object>> {
         @Override
         public List<Object> computeIfAbsent(Class<?> key, Function<? super Class<?>, ? extends List<Object>> build) {
-            return super.computeIfAbsent(key, k -> new CopyOnWriteArrayList<>(build.apply(k)));
+            // Every entity search by class comes through here, from all zones at once, and
+            // computeIfAbsent may lock even when the list is already there.
+            List<Object> present = get(key);
+            return present != null ? present
+                : super.computeIfAbsent(key, k -> new CopyOnWriteArrayList<>(build.apply(k)));
         }
     }
 

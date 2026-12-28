@@ -123,6 +123,10 @@ def mean_tick_ms(rc):
     return float(found[0].replace(",", "."))
 
 
+def game_time(rc):
+    return int(re.search(r"(\d+)", rc.cmd("time query gametime")).group(1))
+
+
 def one_run(use_mod, args):
     ab.reset_world(os.path.join(ab.TEST_DIR, "world_clean"))
     proc, rc, log = start(use_mod)
@@ -133,9 +137,12 @@ def one_run(use_mod, args):
         players = join_players(rc, args.players)
         time.sleep(args.warmup)
         samples = []
+        # Ticks per second of wall clock: packet handling runs between ticks, outside "mean tick time".
+        began, first = time.time(), game_time(rc)
         for _ in range(args.seconds // 5):
             time.sleep(5)
             samples.append(mean_tick_ms(rc))
+        print("    real TPS %.2f" % ((game_time(rc) - first) / (time.time() - began)), flush=True)
         entities = rc.cmd("forge entity list")
         if os.environ.get("ZONE_BENCH_DEBUG"):
             print(entities[:600])

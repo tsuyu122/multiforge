@@ -12,7 +12,9 @@ import net.minecraft.util.math.MathHelper;
 import net.minecraft.util.math.SectionPos;
 import net.minecraft.util.math.vector.Vector3d;
 import net.minecraft.world.World;
+import net.minecraft.world.chunk.Chunk;
 import net.minecraft.world.chunk.ChunkSection;
+import net.minecraft.world.server.ServerChunkProvider;
 
 /**
  * Whether an entity is on or against another mod's block, counting where this tick will take it.
@@ -64,7 +66,8 @@ public final class ModBlocks {
             for (int z = minZ; z <= maxZ; z++) {
                 for (int y = minY; y <= maxY; y++) {
                     pos.func_181079_c(x, y, z);
-                    if (world.func_175667_e(pos) && modded(world.func_180495_p(pos).func_177230_c())) {
+                    Chunk chunk = loaded(world, x >> 4, z >> 4);
+                    if (chunk != null && modded(chunk.func_180495_p(pos).func_177230_c())) {
                         return true;
                     }
                 }
@@ -77,13 +80,18 @@ public final class ModBlocks {
         long key = SectionPos.func_218166_b(x, y, z);
         Boolean known = SECTIONS.get(key);
         if (known == null) {
-            BlockPos corner = new BlockPos(x << 4, y << 4, z << 4);
-            ChunkSection section = world.func_175667_e(corner) ? world.func_175726_f(corner).func_76587_i()[y] : null;
+            Chunk chunk = loaded(world, x, z);
+            ChunkSection section = chunk == null ? null : chunk.func_76587_i()[y];
             // The palette answers without looking at the 4096 blocks.
             known = section != null && section.func_235962_a_(state -> modded(state.func_177230_c()));
             SECTIONS.put(key, known);
         }
         return known;
+    }
+
+    /** Never loads or waits for a chunk: asking must not cost the server thread a chunk load. */
+    private static Chunk loaded(World world, int x, int z) {
+        return ((ServerChunkProvider) world.func_72863_F()).func_225313_a(x, z);
     }
 
     private static boolean modded(Block block) {

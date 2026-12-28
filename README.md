@@ -53,7 +53,18 @@ On 1.18.2 and 1.20.1 the same 40-player scene ran on each development server, wi
 
 No player dropped and nothing was logged as an error.
 
-The 40-player numbers above were measured before the mod-block check. With it, one run on 1.16.5 gave 66.2 ms unmodified and 47.9 ms with MultiForge (1.38x). The 40-player scene has not been repeated with it on the other versions.
+The 40-player numbers above were measured before the mod-block check, and have not been repeated with it on 1.18.2, 1.20.1 and 1.21.1.
+
+#### Real TPS with 40 players (1.16.5)
+
+Ticks actually run per second of wall clock, current 1.16.5 jar, 40 bot players and 500 mobs on each of four platforms, about 2300 to 2500 entities, three alternating runs of 60 seconds each (i5-12400F):
+
+| Server | Real TPS | Mean tick time |
+| --- | --- | --- |
+| Unmodified Forge | 12.8 / 12.9 / 12.5 | 60.7 / 61.7 / 62.3 ms |
+| MultiForge | 20.1 / 20.0 / 20.1 | 44.7 / 46.2 / 45.3 ms |
+
+So in this scene the unmodified server cannot keep 20 TPS and MultiForge does. With 250 mobs per platform both stay at about 20 TPS. Reproduce with `python tests/zone_bench.py --players 40 --mobs 500 --seconds 60`. The bots walk in circles; they do not explore, mine or build.
 
 #### Stress runs, and where it helps little
 
@@ -67,7 +78,12 @@ In this scene both servers stay far below 20 TPS. Ticks actually run per second 
 | MultiForge without the tracking change below | 5.8 | 1 |
 | MultiForge | 6.4 and 6.6 | 2 |
 
-So about 1.3x, and not playable either way: most of the work here is not parallelized.
+So about 1.3x, and not playable either way: most of the work here is not parallelized. A recording of the server thread's waits showed that much of the time goes into chunks loaded synchronously for the test's own `/tp` and `/forceload` commands into new land, far more than players travelling would ask for. (These runs predate the two changes below.)
+
+Two changes came out of that profile:
+
+- **Scheduled ticks by chunk (1.16.5).** Saving or unloading a chunk walked every pending tick of the world; in the profile this was about 16% of the server thread's samples. The pending ticks are now also filed by chunk, and those samples are gone. Real TPS in this scene did **not** measurably change (5.4 / 5.4 off, 5.6 / 5.3 on). `-Dmultiforge.tickIndex.verify=true` compares every answer with the original walk; a test run had no mismatch.
+- The mod-block check no longer makes the server thread wait for a chunk.
 
 #### Entity tracking when players move
 

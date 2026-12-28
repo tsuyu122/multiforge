@@ -63,7 +63,9 @@ final class ModBlocks {
             for (int z = minZ; z <= maxZ; z++) {
                 for (int y = minY; y <= maxY; y++) {
                     pos.set(x, y, z);
-                    if (level.hasChunkAt(pos) && modded(level.getBlockState(pos).getBlock())) {
+                    // getChunkNow never loads or waits for a chunk.
+                    LevelChunk chunk = level.getChunkSource().getChunkNow(x >> 4, z >> 4);
+                    if (chunk != null && modded(chunk.getBlockState(pos).getBlock())) {
                         return true;
                     }
                 }
@@ -77,8 +79,8 @@ final class ModBlocks {
         Boolean known = SECTIONS.get(key);
         if (known == null) {
             known = false;
-            if (level.hasChunk(x, z)) {
-                LevelChunk chunk = level.getChunk(x, z);
+            LevelChunk chunk = level.getChunkSource().getChunkNow(x, z);
+            if (chunk != null) {
                 int index = chunk.getSectionIndexFromSectionY(y);
                 // The palette answers without looking at the 4096 blocks.
                 known = index >= 0 && index < chunk.getSections().length

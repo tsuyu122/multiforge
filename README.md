@@ -105,7 +105,9 @@ No zone worker errors. The mods' own machines were not running, so this says not
 
 With Create's depots and millstones on that server, 4800 wheat dropped on 400 depots came out as 396 on the depots and 4404 lying around: 4800 in total, none lost or duplicated, and no Create block code was sampled on a worker thread ([`tests/create_1211.py`](tests/create_1211.py)). With the mod-block check the same scene measured 74.4 ms off and 36.1 ms on (2.06x).
 
-**Not tested:** the 1.18.2 and 1.20.1 jars outside the development environment, Create contraptions, Create Aeronautics, long sessions. Back up your world.
+On the same server, 100 Create mechanical bearings turned slime-and-plank contraptions among the mobs for 90 seconds and again after a restart: all 100 stayed assembled, with no worker errors and no crash reports ([`tests/contraption_1211.py`](tests/contraption_1211.py)). Zone workers were running; the only Create code sampled on them was from its handlers for events on vanilla mobs (diving boots, cardboard armour, extendo grip).
+
+**Not tested:** the 1.18.2 and 1.20.1 jars outside the development environment, Create pistons, gantries, elevators and trains, Create Aeronautics, long sessions. Back up your world.
 
 The rest of this page describes the **1.16.5** build.
 

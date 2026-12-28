@@ -18,13 +18,14 @@ So a mod-heavy world where the lag comes from machines or modded mobs gets **no 
 | 193 mods from a 1.16.5 modpack, Java 8, 2400 vanilla mobs, no players, one short run | Same error lines as stock Forge, no worker errors |
 
 | Create 6.0.10 depots and millstones, All The Mods 10, NeoForge 1.21.1, no players | 4800 items in, 4800 accounted for; no Create block code on workers; no errors. One scene, short run |
+| Create 6.0.10 mechanical bearings, All The Mods 10, NeoForge 1.21.1, no players | 100 contraptions turning among mobs for 90 s and after a restart: all still assembled, no worker errors, no crash reports |
 
 ## Not tested
 
 | Mod | Note |
 | --- | --- |
 | Create (1.16.5) | Not in the tested pack |
-| Create contraptions (bearings, pistons, trains) | No test |
+| Create pistons, gantries, elevators, trains | No test |
 | Create Aeronautics | A NeoForge 1.21.1 mod that changes entity movement and collision. The 1.21.1 zone engine has not been run with it or with any other mod |
 | 1.18.2 and 1.20.1 released jars on a normal server | Only run in the development environment |
 | Any modpack with players connected | The scripted test players disconnect from the modpack server on stock Forge too |

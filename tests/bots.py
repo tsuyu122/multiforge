@@ -12,6 +12,7 @@ import zlib
 
 PROTOCOL = 754
 HANDLED = {0x19, 0x1F, 0x34, 0x49}
+CHUNK_DATA = 0x20
 
 
 def varint(value):
@@ -100,6 +101,9 @@ class Bot(threading.Thread):
         self.error = None
         self.deaths = 0
         self.teleports = 0
+        # A real client does not move inside a chunk it has not received; with this set, neither does the bot.
+        self.wait_for_chunks = False
+        self.chunks = set()
         self._send_lock = threading.Lock()
 
     def _recv(self, count):
@@ -123,11 +127,16 @@ class Bot(threading.Thread):
             data = data[pos:]
             if size:
                 # Inflate only enough to see the id: chunk data is most of the traffic.
-                packet, _ = read_varint(zlib.decompressobj().decompress(data, 8), 0)
+                head = zlib.decompressobj().decompress(data, 16)
+                packet, at = read_varint(head, 0)
+                if packet == CHUNK_DATA and self.wait_for_chunks:
+                    self.chunks.add(struct.unpack_from(">ii", head, at))
                 if self.playing and packet not in HANDLED:
                     return packet, b""
                 data = zlib.decompress(data)
         packet, pos = read_varint(data, 0)
+        if packet == CHUNK_DATA and self.wait_for_chunks:
+            self.chunks.add(struct.unpack_from(">ii", data, pos))
         return packet, data[pos:]
 
     def _send(self, packet, payload=b""):
@@ -204,6 +213,8 @@ class Bot(threading.Thread):
             else:
                 x = self.position[0] + 0.2 * math.cos(self.heading)
                 z = self.position[2] + 0.2 * math.sin(self.heading)
+            if self.wait_for_chunks and (math.floor(x) >> 4, math.floor(z) >> 4) not in self.chunks:
+                continue
             self.position = (x, cy, z)
             try:
                 self._send(0x12, struct.pack(">dddB", x, cy, z, 1))
@@ -219,10 +230,11 @@ class Bot(threading.Thread):
             pass
 
 
-def join(count, port=25566, prefix="Bot", forge=False):
+def join(count, port=25566, prefix="Bot", forge=False, wait_for_chunks=False):
     bots = []
     for i in range(count):
         bot = Bot("%s%02d" % (prefix, i), port, forge=forge)
+        bot.wait_for_chunks = wait_for_chunks
         bot.start()
         if not bot.joined.wait(150) or bot.error:
             raise RuntimeError("%s could not join: %s" % (bot.name_, bot.error or "timeout"))

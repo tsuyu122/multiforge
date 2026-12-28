@@ -66,14 +66,18 @@ The hardware this mod is meant for: 36 threads, in a Linux container limited to 
 
 No player dropped and nothing was logged as an error. On this CPU the 1.16.5 build does **not** quite reach 20 TPS in this scene.
 
-Players walking into new land on the same machine (1.16.5, [`tests/explore_116.py`](tests/explore_116.py), about three minutes of measurement per run):
+#### Players walking into new land
 
-| Players | Unmodified Forge | MultiForge |
+**Correction (2026-12-28).** The bots used for the earlier exploration runs, here and in "Players exploring new land" below, walked into terrain they had not yet received. A real client waits for it; the bots did not, so the server had to generate it on the spot inside the tick. Those figures overstate the load and should not be read as player behaviour. The bots now wait like a client ([`tests/bots.py`](tests/bots.py)).
+
+With the corrected bots, 40 players, 1.16.5, i5-12400F, six minutes of measurement per run, two alternating runs each:
+
+| Run | Unmodified Forge | MultiForge |
 | --- | --- | --- |
-| 20 (two runs each) | 18.1 / 18.1 TPS | 20.0 / 20.0 TPS |
-| 40 (four runs each) | stopped by the watchdog after 231 to 246 s | stopped by the watchdog after 276 to 280 s |
+| 1 | stopped by the watchdog about 80 s after the first player joined | 16.5 TPS, 558 blocks walked, 6479 chunks saved |
+| 2 | 12.0 TPS, 421 blocks walked, 4523 chunks saved | 15.5 TPS, 497 blocks walked, 5476 chunks saved |
 
-With 20 players both walked the same distance and the server with MultiForge saved more chunks and held more entities. **40 players exploring at once is beyond this CPU with or without the mod**; lasting half a minute longer is no practical help. The times are counted from server start.
+MultiForge did better in both pairs, but **40 players exploring at once is still below 20 TPS** on this CPU. These runs have not been repeated on the Xeon.
 
 The teleporting stress scene described further down (1.16.5, natural spawning off) was too much for this CPU with or without the mod: **both** servers were stopped by the watchdog, MultiForge after about 11 minutes and the unmodified server after about 13 (one run each). At minute 10 MultiForge had averaged 5.7 TPS and the unmodified server 5.1. In that scene players are teleported into new land every few seconds, and most of that work is not parallelized.
 
@@ -112,6 +116,8 @@ The same scene with 500 mobs per platform and about 2200 to 2350 entities:
 No player dropped and there were no worker errors. In one unmodified run one connection logged a network error. The 1.18.2 and 1.20.1 rows compare the two modes of the development server, not a release install. Reproduce with [`tests/players_1211.py`](tests/players_1211.py) and [`tests/players_dev.py`](tests/players_dev.py).
 
 #### Players exploring new land (1.16.5)
+
+*Measured with the earlier bots, which did not wait for terrain (see the correction above).*
 
 Creative bots starting on a ring and flying outwards at walking speed for three minutes, about 720 blocks each, so the server keeps generating, saving and spawning; no commands during the measurement. Two alternating runs each (i5-12400F):
 

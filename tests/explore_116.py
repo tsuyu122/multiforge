@@ -1,6 +1,7 @@
 """Players walking into new land on 1.16.5: stock Forge against MultiForge, alternating runs.
 
-Creative bots start on a ring around the origin and fly outwards at walking speed, above the
+Creative bots start on a ring around the origin and fly outwards at walking speed, stopping like
+a real client while the next chunk has not arrived, above the
 terrain, so the server keeps generating, loading, saving and spawning. No teleports or commands
 during the measurement.
 
@@ -41,7 +42,7 @@ def one_run(use_mod, args):
         rc.cmd("difficulty normal")
         rc.cmd("time set midnight")
         rc.cmd("gamerule doDaylightCycle false")
-        players = bots.join(args.players)
+        players = bots.join(args.players, wait_for_chunks=True)
         for i, bot in enumerate(players):
             angle = 2 * math.pi * i / len(players)
             rc.cmd("gamemode creative " + bot.name_)

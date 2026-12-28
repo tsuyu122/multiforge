@@ -96,6 +96,7 @@ class Bot(threading.Thread):
         self.position = None
         self.joined = threading.Event()
         self.stopping = False
+        self.heading = None  # radians: walk straight that way instead of in a circle
         self.error = None
         self.deaths = 0
         self.teleports = 0
@@ -196,9 +197,13 @@ class Bot(threading.Thread):
                 continue
             cx, cy, cz = self.centre
             # About walking speed, 4 blocks a second.
-            angle += 0.2 / self.radius
-            x = cx + self.radius * (math.cos(angle) - 1.0)
-            z = cz + self.radius * math.sin(angle)
+            if self.heading is None:
+                angle += 0.2 / self.radius
+                x = cx + self.radius * (math.cos(angle) - 1.0)
+                z = cz + self.radius * math.sin(angle)
+            else:
+                x = self.position[0] + 0.2 * math.cos(self.heading)
+                z = self.position[2] + 0.2 * math.sin(self.heading)
             self.position = (x, cy, z)
             try:
                 self._send(0x12, struct.pack(">dddB", x, cy, z, 1))

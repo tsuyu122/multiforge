@@ -78,11 +78,23 @@ The same scene with 500 mobs per platform and about 2200 to 2350 entities:
 
 No player dropped and there were no worker errors. In one unmodified run one connection logged a network error. The 1.18.2 and 1.20.1 rows compare the two modes of the development server, not a release install. Reproduce with [`tests/players_1211.py`](tests/players_1211.py) and [`tests/players_dev.py`](tests/players_dev.py).
 
+#### Players exploring new land (1.16.5)
+
+Creative bots starting on a ring and flying outwards at walking speed for three minutes, about 720 blocks each, so the server keeps generating, saving and spawning; no commands during the measurement. Two alternating runs each (i5-12400F):
+
+| Players | Unmodified Forge, real TPS | MultiForge, real TPS | Chunks saved, unmodified / MultiForge |
+| --- | --- | --- | --- |
+| 10 | 20.0 / 20.0 | 20.0 / 20.0 | not counted |
+| 20 | 19.9 / 19.5 | 20.0 / 20.0 | 6681, 6618 / 9008, 8956 |
+| 40 | 13.7 / 13.2 | 19.6 / 19.5 | 8844, 8834 / 8638, 8665 |
+
+With 20 players the server with MultiForge generated about a third more terrain over the same paths, and so ends with more animals and mobs. In an earlier attempt at 40 players the unmodified server stopped on the watchdog (one tick over 60 seconds); it did not in the two runs above. Reproduce with [`tests/explore_116.py`](tests/explore_116.py).
+
 #### Stress runs, and where it helps little
 
 Forty bot players that keep teleporting between mob arenas, never-generated land and the Nether, with TNT, villagers and mass mob deaths. On 1.16.5 and 1.21.1, eight minutes each ended with no dropped player, no logged error and no crash ([`tests/soak_116.py`](tests/soak_116.py), [`tests/soak_1211.py`](tests/soak_1211.py)). Eight minutes is not proof of long-term stability.
 
-In this scene both servers stay far below 20 TPS. Ticks actually run per second of wall clock on 1.16.5 (four-minute runs, i5-12400F):
+This scene teleports players into new land every few seconds, far harsher than travelling. In it both servers stay far below 20 TPS. Ticks actually run per second of wall clock on 1.16.5 (four-minute runs, i5-12400F):
 
 | Server | Real TPS | Runs |
 | --- | --- | --- |

@@ -70,7 +70,11 @@ def one_run(use_mod, args):
         for bot in players:
             bot.stop()
     finally:
-        ab.stop_server(proc, rc)
+        try:
+            ab.stop_server(proc, rc)
+        except Exception:  # already gone, or stuck: the watchdog closes the connection first
+            proc.kill()
+            proc.wait()
         log.close()
     print("    chunks saved to disk: %d" % chunks_saved(), flush=True)
     with open(log.name, errors="replace") as f:
@@ -90,11 +94,13 @@ def main():
     results = {False: [], True: []}
     for _ in range(args.runs):
         for use_mod in (False, True):
+            began = time.time()
             try:
                 results[use_mod].append(one_run(use_mod, args))
-            except (OSError, RuntimeError) as e:
+            except (OSError, EOFError, RuntimeError) as e:
                 # A server that dies under the load is a result, counted as no ticks.
-                print("%-10s run failed: %s" % ("multiforge" if use_mod else "stock", e), flush=True)
+                print("%-10s run failed after %.0f s: %s" % (
+                    "multiforge" if use_mod else "stock", time.time() - began, e), flush=True)
                 results[use_mod].append(0.0)
     print("MEDIAN real TPS stock %.2f | multiforge %.2f" % (
         statistics.median(results[False]), statistics.median(results[True])))

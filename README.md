@@ -66,6 +66,15 @@ The hardware this mod is meant for: 36 threads, in a Linux container limited to 
 
 No player dropped and nothing was logged as an error. On this CPU the 1.16.5 build does **not** quite reach 20 TPS in this scene.
 
+Players walking into new land on the same machine (1.16.5, [`tests/explore_116.py`](tests/explore_116.py), about three minutes of measurement per run):
+
+| Players | Unmodified Forge | MultiForge |
+| --- | --- | --- |
+| 20 (two runs each) | 18.1 / 18.1 TPS | 20.0 / 20.0 TPS |
+| 40 (four runs each) | stopped by the watchdog after 231 to 246 s | stopped by the watchdog after 276 to 280 s |
+
+With 20 players both walked the same distance and the server with MultiForge saved more chunks and held more entities. **40 players exploring at once is beyond this CPU with or without the mod**; lasting half a minute longer is no practical help. The times are counted from server start.
+
 The teleporting stress scene described further down (1.16.5, natural spawning off) was too much for this CPU with or without the mod: **both** servers were stopped by the watchdog, MultiForge after about 11 minutes and the unmodified server after about 13 (one run each). At minute 10 MultiForge had averaged 5.7 TPS and the unmodified server 5.1. In that scene players are teleported into new land every few seconds, and most of that work is not parallelized.
 
 #### Real TPS with 40 players (1.16.5)

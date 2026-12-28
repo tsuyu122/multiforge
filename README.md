@@ -77,6 +77,17 @@ With 20 players both walked the same distance and the server with MultiForge sav
 
 The teleporting stress scene described further down (1.16.5, natural spawning off) was too much for this CPU with or without the mod: **both** servers were stopped by the watchdog, MultiForge after about 11 minutes and the unmodified server after about 13 (one run each). At minute 10 MultiForge had averaged 5.7 TPS and the unmodified server 5.1. In that scene players are teleported into new land every few seconds, and most of that work is not parallelized.
 
+#### Released jars on a normal Forge server (1.18.2, 1.20.1)
+
+Forge installer server (1.18.2-40.3.0, 1.20.1-47.4.0), 40 bot players and 500 mobs on each of four platforms, unmodified against the release jar, fresh world each run, i5-12400F ([`tests/players_forge.py`](tests/players_forge.py)):
+
+| Version | Unmodified, real TPS | MultiForge, real TPS |
+| --- | --- | --- |
+| 1.20.1 (two runs) | 8.6 / 11.0 | 20.0 / 20.1 |
+| 1.18.2 (three runs) | 10.5 / 9.5 / 11.9 | 13.5 / 20.2 / 20.0 |
+
+No player dropped and nothing was logged as an error. The first 1.18.2 run with MultiForge was much slower than the others (73 ms per tick against 41 to 44 ms in three later runs) and the cause was not found. The PC was also in normal use, which moves these figures.
+
 #### Real TPS with 40 players (1.16.5)
 
 Ticks actually run per second of wall clock, current 1.16.5 jar, 40 bot players and 500 mobs on each of four platforms, about 2300 to 2500 entities, three alternating runs of 60 seconds each (i5-12400F):

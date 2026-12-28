@@ -27,7 +27,7 @@ So a mod-heavy world where the lag comes from machines or modded mobs gets **no 
 | Create (1.16.5) | Not in the tested pack |
 | Create pistons, gantries, elevators, trains | No test |
 | Create Aeronautics (1.21.1) | **MultiForge turns itself off.** With Aeronautics 1.3.3, Sable 2.0.7 and Create 6.0.10, cows on and around 96 physics bodies hung a server with the zones on: a worker looped inside Sable's collision code while the others waited. With the zones off (the guard) the same test ran to the end |
-| 1.18.2 and 1.20.1 released jars on a normal server | Only run in the development environment |
+| 1.18.2 and 1.20.1 with other mods | The release jars were run on a normal Forge server with 40 bot players and no other mod (see the README) |
 | Any modpack with players connected | The scripted test players disconnect from the modpack server on stock Forge too |
 | Long sessions | **Not proven stable.** In a one-hour stress run with mobs piling up, MultiForge was stopped by the watchdog on 1.16.5 (about 15 minutes, twice; unmodified Forge survived the same) and on 1.21.1 (about 23 minutes, no comparison). See the README |
 | Save and restart under load | |

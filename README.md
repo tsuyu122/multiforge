@@ -55,6 +55,17 @@ No player dropped and nothing was logged as an error.
 
 The 40-player numbers above were measured before the mod-block check, and have not been repeated with it on 1.18.2, 1.20.1 and 1.21.1.
 
+#### On a many-core, low-clock server (Xeon E5-2699 v3)
+
+The hardware this mod is meant for: 36 threads, in a Linux container limited to 34 cores and 11 GB, the Minecraft server that normally runs on the machine stopped. Same scene as below (40 bot players, 500 mobs on each of four platforms, 2000 to 2400 entities), bots on the same machine, unmodified server against the jar, alternating runs:
+
+| Version | Unmodified, real TPS | MultiForge, real TPS | Mean tick time |
+| --- | --- | --- | --- |
+| 1.16.5 (three runs) | 9.3 / 9.7 / 10.3 | 18.2 / 17.1 / 17.9 | 79.1 → 51.1 ms (1.55x) |
+| 1.21.1 (two runs) | 9.6 / 9.8 | 20.0 / 20.0 | 56.6 → 37.3 ms (1.52x) |
+
+No player dropped and nothing was logged as an error. On this CPU the 1.16.5 build does **not** quite reach 20 TPS in this scene.
+
 #### Real TPS with 40 players (1.16.5)
 
 Ticks actually run per second of wall clock, current 1.16.5 jar, 40 bot players and 500 mobs on each of four platforms, about 2300 to 2500 entities, three alternating runs of 60 seconds each (i5-12400F):
@@ -103,7 +114,9 @@ The teleporting scene described below was also run for longer. Mobs are summoned
 
 The 1.21.1 build was also stopped, after about 23 minutes; unmodified 1.21.1 was not run for comparison.
 
-What the 1.16.5 runs showed: natural spawning runs per tick, so the faster server collected more entities (6800 against 5400 at minute 15). Minecraft 1.16.5 counts accumulated lag towards its 60-second watchdog, and ticks that average more than about 250 ms reach it, although the message says a single tick took 60 seconds. With natural spawning off, so both get the same entities, eight-minute runs gave 8.1 TPS unmodified and 11.3 and 11.3 with MultiForge. That explains the difference in load; it does not make the crash acceptable, and a long run without natural spawning has not been done.
+What the 1.16.5 runs showed: natural spawning runs per tick, so the faster server collected more entities (6800 against 5400 at minute 15). Minecraft 1.16.5 counts accumulated lag towards its 60-second watchdog, and ticks that average more than about 250 ms reach it, although the message says a single tick took 60 seconds. With natural spawning off, so both get the same entities, eight-minute runs gave 8.1 TPS unmodified and 11.3 and 11.3 with MultiForge. That explains the difference in load; it does not make the crash acceptable.
+
+With natural spawning off, one 30-minute run each on the i5: the **unmodified** server was stopped by the watchdog after about 27 minutes, at roughly 5.3 TPS; MultiForge completed the 30 minutes at 7.5 TPS, with more entities by the end (5500; summoning is slower on a slower server). Neither was playable.
 
 #### Stress runs, and where it helps little
 

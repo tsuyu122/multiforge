@@ -51,7 +51,9 @@ def main():
         rc, _ = ab.wait_for_rcon(proc, timeout=900)
         try:
             zb.populate(rc, 250)
-            rc.cmd("gamerule doMobSpawning true")
+            # Natural spawning runs per tick, so a faster server ends up with more entities.
+            # NATURAL_SPAWN=0 leaves only the summoned ones, which come at the same pace on any server.
+            rc.cmd("gamerule doMobSpawning " + ("false" if os.environ.get("NATURAL_SPAWN") == "0" else "true"))
             rc.cmd("gamerule doDaylightCycle true")
             players = bots.join(args.players)
             for bot in players:
@@ -62,6 +64,7 @@ def main():
             minute = time.time() + 60
             # Ticks per second of wall clock: packet handling runs between ticks, outside "mean tick time".
             began, first = time.time(), game_time(rc)
+            profile_at = float(os.environ.get("PROFILE_AT", "0"))  # minute at which to record a 60 s profile
             while time.time() < end:
                 soak.summon_round(rc, rng)
                 for bot in rng.sample(players, 8):
@@ -71,8 +74,15 @@ def main():
                 time.sleep(5)
                 if time.time() >= minute:
                     minute += 60
-                    print("left %4.1f min | %.1f ms | dropped %d" % (
-                        (end - time.time()) / 60, zb.mean_tick_ms(rc), sum(1 for b in players if b.error)), flush=True)
+                    elapsed = (time.time() - began) / 60
+                    print("minute %4.1f | %.1f ms | TPS since start %.2f | %s | dropped %d" % (
+                        elapsed, zb.mean_tick_ms(rc), (game_time(rc) - first) / (elapsed * 60),
+                        rc.cmd("execute if entity @e").strip(), sum(1 for b in players if b.error)), flush=True)
+                    if profile_at and elapsed >= profile_at:
+                        profile_at = 0
+                        subprocess.run([os.path.join(os.path.dirname(ab.JAVA_BIN), "jcmd"), str(proc.pid),
+                                        "JFR.start", "duration=60s", "settings=profile",
+                                        "filename=" + os.path.join(ab.TEST_DIR, "soak.jfr")])
             print("real TPS %.2f" % ((game_time(rc) - first) / (time.time() - began)), flush=True)
             if not os.environ.get("STOCK"):
                 print(rc.cmd("multiforge status").strip(), flush=True)

@@ -88,7 +88,24 @@ Creative bots starting on a ring and flying outwards at walking speed for three 
 | 20 | 19.9 / 19.5 | 20.0 / 20.0 | 6681, 6618 / 9008, 8956 |
 | 40 | 13.7 / 13.2 | 19.6 / 19.5 | 8844, 8834 / 8638, 8665 |
 
-With 20 players the server with MultiForge generated about a third more terrain over the same paths, and so ends with more animals and mobs. In an earlier attempt at 40 players the unmodified server stopped on the watchdog (one tick over 60 seconds); it did not in the two runs above. Reproduce with [`tests/explore_116.py`](tests/explore_116.py).
+With 20 players the server with MultiForge generated about a third more terrain over the same paths, and so ends with more animals and mobs. In an earlier attempt at 40 players the unmodified server was stopped by the watchdog; it was not in the two runs above. Reproduce with [`tests/explore_116.py`](tests/explore_116.py).
+
+One run of one hour each with 20 players: unmodified Forge 19.6 TPS, MultiForge 19.8 TPS, so **no real gain** at this load. Neither logged an error or dropped a player.
+
+#### Long stress runs: MultiForge was stopped by the watchdog
+
+The teleporting scene described below was also run for longer. Mobs are summoned faster than they die, so it gets heavier until a server gives up.
+
+| 1.16.5, 40 players, natural spawning on | Result |
+| --- | --- |
+| MultiForge | **stopped by the watchdog** after about 15 minutes (two runs) |
+| Unmodified Forge | still running at 20 and 30 minutes (two runs), about 5 TPS |
+
+The 1.21.1 build was also stopped, after about 23 minutes; unmodified 1.21.1 was not run for comparison.
+
+What the 1.16.5 runs showed: natural spawning runs per tick, so the faster server collected more entities (6800 against 5400 at minute 15). Minecraft 1.16.5 counts accumulated lag towards its 60-second watchdog, and ticks that average more than about 250 ms reach it, although the message says a single tick took 60 seconds. With natural spawning off, so both get the same entities, eight-minute runs gave 8.1 TPS unmodified and 11.3 and 11.3 with MultiForge. That explains the difference in load; it does not make the crash acceptable, and a long run without natural spawning has not been done.
+
+#### Stress runs, and where it helps little
 
 #### Stress runs, and where it helps little
 

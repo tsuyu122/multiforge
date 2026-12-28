@@ -6,6 +6,10 @@ The format follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/), and
 
 ## [Unreleased]
 
+### Known issues
+
+- Under a load that keeps growing (40 players, mobs summoned faster than they die) the server is stopped by the watchdog: the faster server collects more entities. Unmodified Forge 1.16.5 survived the same scene. Details in the README.
+
 ## [2.0.0-alpha.1] - 2026-12-27
 
 Pre-release for 1.16.5, 1.18.2, 1.20.1 and 1.21.1.

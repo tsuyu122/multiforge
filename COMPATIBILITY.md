@@ -29,7 +29,8 @@ So a mod-heavy world where the lag comes from machines or modded mobs gets **no 
 | Create Aeronautics | A NeoForge 1.21.1 mod that changes entity movement and collision. The 1.21.1 zone engine has not been run with it or with any other mod |
 | 1.18.2 and 1.20.1 released jars on a normal server | Only run in the development environment |
 | Any modpack with players connected | The scripted test players disconnect from the modpack server on stock Forge too |
-| Long sessions, save and restart under load | |
+| Long sessions | **Not proven stable.** In a one-hour stress run with mobs piling up, MultiForge was stopped by the watchdog on 1.16.5 (about 15 minutes, twice; unmodified Forge survived the same) and on 1.21.1 (about 23 minutes, no comparison). See the README |
+| Save and restart under load | |
 
 ## Measured and rejected
 

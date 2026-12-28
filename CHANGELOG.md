@@ -16,6 +16,7 @@ Pre-release for 1.16.5, 1.18.2, 1.20.1 and 1.21.1.
 - Optional parallel vanilla block entities, off by default.
 - Load test with scripted players and optional modpack (`tests/zone_bench.py`).
 - 1.18.2, 1.20.1 and 1.21.1: vanilla entities tick in parallel zones, with a game test that measures it.
+- Vanilla entities touching a mod's block tick on the server thread, so the block's code is not run by a worker (found with Create's depots).
 - Deaths run on the server thread, so other mods' death events are not called on a worker.
 - Fixed a crash with connected players: zones corrupted the village (point of interest) index.
 - A player's view of the entities is redone after moving a few blocks instead of on every movement packet (`trackingStepBlocks`).

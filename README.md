@@ -23,9 +23,11 @@ Measured on each loader's game test server (i5-12400F, 12 threads), mobs on four
 
 | Version | Zones off | Zones on | |
 | --- | --- | --- | --- |
-| 1.18.2 (two runs) | 24.2 / 26.1 ms | 11.8 / 12.0 ms | 2.1x to 2.2x |
-| 1.20.1 (two runs) | 25.7 / 28.2 ms | 11.0 / 11.8 ms | 2.3x to 2.4x |
-| 1.21.1 (three runs) | 21.3 ms | 9.3 ms | 2.3x |
+| 1.18.2 (two runs) | 24.8 / 23.0 ms | 13.2 / 13.2 ms | 1.7x to 1.9x |
+| 1.20.1 (two runs) | 25.4 / 29.3 ms | 11.7 / 13.4 ms | 2.2x |
+| 1.21.1 (two runs) | 21.9 / 20.7 ms | 10.1 / 9.8 ms | 2.1x to 2.2x |
+
+These include the check that keeps entities touching a mod's blocks on the server thread (see [Mods](#mods)). Before it, the zones-on times were 11.8 to 12.0 ms (1.18.2), 11.0 to 11.8 ms (1.20.1) and 9.3 ms (1.21.1).
 
 With the zone mixins removed entirely the same scene measured 26.6 ms (1.18.2), 27.9 ms (1.20.1), and 24.6 and 20.3 ms (1.21.1), so the "off" column is a fair stand-in for the unmodified game. On 1.21.1, about 420 entities went from 5.0 to 2.6 ms and about 3800 from 41.6 to 16.7 ms.
 
@@ -50,6 +52,8 @@ On 1.18.2 and 1.20.1 the same 40-player scene ran on each development server, wi
 | 1.20.1 | 52.3 ms | 35.7 ms | 1.46x | ~2150 |
 
 No player dropped and nothing was logged as an error.
+
+The 40-player numbers above were measured before the mod-block check. With it, one run on 1.16.5 gave 66.2 ms unmodified and 47.9 ms with MultiForge (1.38x). The 40-player scene has not been repeated with it on the other versions.
 
 #### Stress runs, and where it helps little
 
@@ -83,6 +87,8 @@ The 1.21.1 jar on a normal NeoForge server with All The Mods 10 (470 mods, Creat
 
 No zone worker errors. The mods' own machines were not running, so this says nothing about speeding them up. Reproduce with [`tests/modpack_1211.py`](tests/modpack_1211.py).
 
+With Create's depots and millstones on that server, 4800 wheat dropped on 400 depots came out as 396 on the depots and 4404 lying around: 4800 in total, none lost or duplicated, and no Create block code was sampled on a worker thread ([`tests/create_1211.py`](tests/create_1211.py)). With the mod-block check the same scene measured 74.4 ms off and 36.1 ms on (2.06x).
+
 **Not tested:** the 1.18.2 and 1.20.1 jars outside the development environment, Create contraptions, Create Aeronautics, long sessions. Back up your world.
 
 The rest of this page describes the **1.16.5** build.
@@ -112,13 +118,14 @@ The scenes are in [`tests/zone_bench.py`](tests/zone_bench.py). "Players" are sc
 | Explosions | parallel (raymarch and exposure) |
 | Hoppers, furnaces and other vanilla block entities | implemented, **off by default**: it was slower than serial in our hopper test |
 | Modded entities and machines | server thread, as on stock Forge |
+| Vanilla entities touching a mod's block | server thread |
 | Players, vehicles, villagers, bosses | server thread |
 | Redstone, fluids, scheduled and random ticks | server thread |
 | Entity tracking, world generation, saving | server thread / vanilla |
 
 ### Mods
 
-A mod's own entities and machines are not moved off the server thread, so they behave as on stock Forge and get no speedup yet. Mods can still react to events fired while vanilla mobs tick on a worker thread, and not every mod is written for that. A 193-mod 1.16.5 pack ran with the same error lines as stock Forge and no worker errors, in a short test without players. **Create was not in that pack and has not been tested. Create Aeronautics (NeoForge 1.21.1) has not been tested either.** Details in [COMPATIBILITY.md](COMPATIBILITY.md).
+A mod's own entities and machines are not moved off the server thread, so they behave as on stock Forge and get no speedup yet. A vanilla entity whose box touches or is about to touch a mod's block also stays on the server thread, because that block's code runs inside the entity's tick. Mods can still react to events fired while vanilla mobs tick on a worker thread, and not every mod is written for that. A 193-mod 1.16.5 pack ran with the same error lines as stock Forge and no worker errors, in a short test without players. **Create was not in that pack and has not been tested. Create Aeronautics (NeoForge 1.21.1) has not been tested either.** Details in [COMPATIBILITY.md](COMPATIBILITY.md).
 
 ## How it works
 

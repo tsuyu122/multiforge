@@ -43,7 +43,7 @@ public final class EntityZones {
         }
         List<Entity> vanilla = new ArrayList<>();
         list.forEach(entity -> {
-            if (eligible(entity)) {
+            if (eligible(entity) && !ModBlocks.touches(level, entity)) {
                 vanilla.add(entity);
             } else {
                 SERIAL.incrementAndGet();

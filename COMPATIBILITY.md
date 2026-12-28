@@ -5,6 +5,7 @@ What has actually been tested, and what has not. "Untested" means nobody has run
 ## How mods are treated (1.16.5, 2.0.0-alpha.1)
 
 - Only entities registered under `minecraft:` can tick on a worker thread. A mod's entities, Create contraptions among them, stay on the server thread.
+- A vanilla entity touching, or about to touch, a mod's block stays on the server thread, so the block's code is not called from a worker. A vanilla entity pushing or hitting a **mod entity** can still run that mod's code on a worker.
 - A mod's block entities stay on the server thread. Parallel block entities are off by default, and apply only to vanilla ones.
 - Events that Forge fires while a vanilla entity ticks (`LivingUpdateEvent` and others) reach mod listeners **on a worker thread**. A listener that assumes the server thread can misbehave. There is no per-mod setting yet to prevent this.
 
@@ -16,11 +17,14 @@ So a mod-heavy world where the lag comes from machines or modded mobs gets **no 
 | --- | --- |
 | 193 mods from a 1.16.5 modpack, Java 8, 2400 vanilla mobs, no players, one short run | Same error lines as stock Forge, no worker errors |
 
+| Create 6.0.10 depots and millstones, All The Mods 10, NeoForge 1.21.1, no players | 4800 items in, 4800 accounted for; no Create block code on workers; no errors. One scene, short run |
+
 ## Not tested
 
 | Mod | Note |
 | --- | --- |
 | Create (1.16.5) | Not in the tested pack |
+| Create contraptions (bearings, pistons, trains) | No test |
 | Create Aeronautics | A NeoForge 1.21.1 mod that changes entity movement and collision. The 1.21.1 zone engine has not been run with it or with any other mod |
 | 1.18.2 and 1.20.1 released jars on a normal server | Only run in the development environment |
 | Any modpack with players connected | The scripted test players disconnect from the modpack server on stock Forge too |
@@ -33,4 +37,4 @@ So a mod-heavy world where the lag comes from machines or modded mobs gets **no 
 
 ## 1.18.2, 1.20.1 and 1.21.1 zone engine
 
-Tested on the game test server with vanilla mobs and no players, and on 1.21.1 also on a server with the 470 mods of All The Mods 10 (Create included, no machines running), with no errors in the zone workers. A death is handled on the server thread, because mods' death handlers expect it: in that pack EvilCraft spawned an entity from a worker before this was fixed. The same rules as above apply: only `minecraft:` entities leave the server thread, and event listeners of other mods can be called on a worker thread. Block entities are not parallelized.
+Tested on the game test server with vanilla mobs and no players, and on 1.21.1 also on a server with the 470 mods of All The Mods 10 (Create included), with no errors in the zone workers. A death is handled on the server thread, because mods' death handlers expect it: in that pack EvilCraft spawned an entity from a worker before this was fixed. The same rules as above apply: only `minecraft:` entities leave the server thread, and event listeners of other mods can be called on a worker thread. Block entities are not parallelized.

@@ -129,6 +129,9 @@ public final class MultiForgeEngine {
         if (entity.func_184218_aH() || entity.func_184207_aI()) {
             return false;
         }
+        if (ModBlocks.touches(entity)) {
+            return false;
+        }
         // Only tick non-world-mutating physics entities off-thread:
         // TNT countdown ticks (fuse > 2) run in parallel; fuse <= 2 explodes on Server thread
         // (where ExplosionMixin parallelizes the raymarch) to keep ChunkHolder block-dirty sets thread-safe.

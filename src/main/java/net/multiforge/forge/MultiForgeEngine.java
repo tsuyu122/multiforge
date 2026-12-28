@@ -26,7 +26,7 @@ import net.multiforge.core.metrics.TickMetrics;
 import net.multiforge.core.scheduler.AdaptiveTickExecutor;
 import org.apache.logging.log4j.LogManager;
 import org.apache.logging.log4j.Logger;
-import net.minecraftforge.fml.ModList;
+import net.minecraftforge.fml.loading.FMLLoader;
 
 /**
  * Singleton coordinator for MultiForge 1.16.5 configuration, region tree,
@@ -115,7 +115,7 @@ public final class MultiForgeEngine {
      */
     public static String blockedBy() {
         for (String physics : new String[] {"sable", "valkyrienskies"}) {
-            if (ModList.get().isLoaded(physics)) {
+            if (FMLLoader.getLoadingModList().getModFileById(physics) != null) {
                 return physics;
             }
         }

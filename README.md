@@ -66,6 +66,18 @@ Ticks actually run per second of wall clock, current 1.16.5 jar, 40 bot players 
 
 So in this scene the unmodified server cannot keep 20 TPS and MultiForge does. With 250 mobs per platform both stay at about 20 TPS. Reproduce with `python tests/zone_bench.py --players 40 --mobs 500 --seconds 60`. The bots walk in circles; they do not explore, mine or build.
 
+#### Real TPS with 40 players (1.18.2, 1.20.1, 1.21.1)
+
+The same scene with 500 mobs per platform and about 2200 to 2350 entities:
+
+| Version | Compared | Real TPS without | Real TPS with |
+| --- | --- | --- | --- |
+| 1.21.1 | unmodified NeoForge server against the jar, two runs each | 10.7 / 10.7 | 20.0 / 20.0 |
+| 1.18.2 | development server, zones off against on, medians of four windows | 12.7 | 20.0 |
+| 1.20.1 | development server, zones off against on, medians of four windows | 9.6 | 20.0 |
+
+No player dropped and there were no worker errors. In one unmodified run one connection logged a network error. The 1.18.2 and 1.20.1 rows compare the two modes of the development server, not a release install. Reproduce with [`tests/players_1211.py`](tests/players_1211.py) and [`tests/players_dev.py`](tests/players_dev.py).
+
 #### Stress runs, and where it helps little
 
 Forty bot players that keep teleporting between mob arenas, never-generated land and the Nether, with TNT, villagers and mass mob deaths. On 1.16.5 and 1.21.1, eight minutes each ended with no dropped player, no logged error and no crash ([`tests/soak_116.py`](tests/soak_116.py), [`tests/soak_1211.py`](tests/soak_1211.py)). Eight minutes is not proof of long-term stability.

@@ -44,9 +44,12 @@ def one_run(use_mod, args):
                 rc.cmd("tp %s %d 151 %d" % (bot.name_, x - 30 + (i // 4) % 7 * 9, z - 30 + (i // 28) * 9))
             time.sleep(60)
             samples = []
-            for _ in range(8):
+            # Ticks per second of wall clock: packet handling runs between ticks, outside the tick time.
+            began, first = time.time(), zb.game_time(rc)
+            for _ in range(12):
                 time.sleep(5)
                 samples.append(mp.tick_ms(rc))
+            print("    real TPS %.2f" % ((zb.game_time(rc) - first) / (time.time() - began)), flush=True)
             entities = rc.cmd("execute if entity @e").strip()
             listed = rc.cmd("list").split(":")[0].strip()
             status = rc.cmd("multiforge status") if use_mod else ""

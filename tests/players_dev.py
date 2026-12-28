@@ -54,19 +54,25 @@ def main():
                 rc.cmd("tp %s %d 151 %d" % (bot.name_, x - 30 + (i // 4) % 7 * 9, z - 30 + (i // 28) * 9))
             time.sleep(60)
             results = {False: [], True: []}
+            rates = {False: [], True: []}
             for window in range(args.windows):
                 on = window % 4 in (1, 2)
                 rc.cmd("multiforge " + ("enable" if on else "disable"))
                 time.sleep(20)
                 samples = []
+                began, first = time.time(), zb.game_time(rc)
                 for _ in range(4):
                     time.sleep(5)
                     samples.append(zb.mean_tick_ms(rc))
                 results[on].append(statistics.mean(samples))
-                print("window %d zones=%-5s %.2f ms" % (window + 1, on, results[on][-1]), flush=True)
+                rates[on].append((zb.game_time(rc) - first) / (time.time() - began))
+                print("window %d zones=%-5s %.2f ms | real TPS %.2f" % (window + 1, on, results[on][-1], rates[on][-1]),
+                      flush=True)
             rc.cmd("multiforge enable")
             off, on = statistics.median(results[False]), statistics.median(results[True])
             print("MEDIAN off %.2f ms | on %.2f ms | %.2fx" % (off, on, off / on), flush=True)
+            print("MEDIAN real TPS off %.2f | on %.2f" % (statistics.median(rates[False]),
+                                                          statistics.median(rates[True])), flush=True)
             print(rc.cmd("list").split(":")[0].strip())
             print(rc.cmd("execute if entity @e").strip())
             print(rc.cmd("multiforge status").strip())

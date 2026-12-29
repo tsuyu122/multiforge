@@ -14,7 +14,12 @@ if [ ! -f "$MOD_JAR" ]; then
 fi
 
 mkdir -p "$ROOT_DIR/build/tests"
-javac --release 8 -cp "$MOD_JAR:$LOG4J" -d "$ROOT_DIR/build/tests" "$ROOT_DIR/tests/MultiForgeUnitTest.java"
+javac --release 8 -cp "$MOD_JAR:$LOG4J" -d "$ROOT_DIR/build/tests" "$ROOT_DIR"/tests/*Test.java
+
+echo "=== Zone lock, tick column index and tracking gate ==="
+for test in ZoneGuardTest ColumnTreeSetTest TrackingGateTest; do
+  java -cp "$ROOT_DIR/build/tests:$MOD_JAR:$LOG4J" "$test"
+done
 
 echo "=== MODE 1: Standard JVM (JavaParallelBackend fallback) ==="
 java -Dmultiforge.native.lib="$NATIVE_LIB" -cp "$ROOT_DIR/build/tests:$MOD_JAR:$LOG4J" MultiForgeUnitTest

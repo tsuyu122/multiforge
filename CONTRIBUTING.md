@@ -40,7 +40,7 @@ Two traps already hit here: the first constant `16` in `Explosion.explode()` is 
 ## Coding Guidelines
 
 1. **Keep Mixins ultra-thin:** Do not put `java.*`-typed `@Shadow`/`@Unique` fields or complex JDK signatures inside `@Mixin` classes. Delegate logic to `MultiForgeHooks` so SpongePowered Mixin `0.8.4` loads cleanly on Java 8, 11, 17, and 21.
-2. **Thread safety first:** Any entity or world state mutated off-thread must be guarded by region isolation (`isInteriorChunk`) or dispatched back to the server thread.
+2. **Thread safety first:** Any entity or world state mutated off-thread must be guarded by the zone rules (`ZoneGrid`, `ZoneGuard`) or dispatched back to the server thread.
 3. **Preserve mod compatibility:** Prefer `@ModifyArg` / `require = 0` and explicit priorities over destructive `@Overwrite` or `@Redirect` injections.
 4. **Update documentation:** When changing config keys, defaults, or commands, update `README.md` and `CHANGELOG.md`.
 

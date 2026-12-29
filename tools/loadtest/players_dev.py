@@ -27,7 +27,7 @@ def main():
     parser.add_argument("--windows", type=int, default=8)
     args = parser.parse_args()
 
-    project = os.path.join(HERE, "..", "versions", args.version)
+    project = os.path.join(HERE, "..", "..", "versions", args.version)
     run = os.path.abspath(os.path.join(project, "run"))
     os.environ["MULTIFORGE_TEST_DIR"] = run
     import ab_bench as ab

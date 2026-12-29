@@ -12,7 +12,7 @@ items each. At the end of a run every item is counted; one lost or duplicated it
   JAVA8_BIN            run the server on this Java 8 instead
   REUSE_WORLD          keep the existing world_clean instead of generating it again
   MODPACK_MODS         optional folder of mods installed on both sides
-  python tests/zone_bench.py [--runs 3] [--mobs 250] [--seconds 30]
+  python tools/loadtest/zone_bench.py [--runs 3] [--mobs 250] [--seconds 30]
 """
 import argparse
 import os

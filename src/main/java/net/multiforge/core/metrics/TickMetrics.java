@@ -21,6 +21,7 @@ public final class TickMetrics {
     private final AtomicLong parallelExposures = new AtomicLong(0L);
     private final AtomicLong workerErrors = new AtomicLong(0L);
     private final AtomicLong timeoutTrips = new AtomicLong(0L);
+    private final AtomicLong chunkLookupErrors = new AtomicLong(0L);
     private final AtomicLong explosionNanos = new AtomicLong(0L);
     private final AtomicLong timedExplosions = new AtomicLong(0L);
 
@@ -39,7 +40,7 @@ public final class TickMetrics {
         filled = 0;
         for (AtomicLong counter : new AtomicLong[] {
             totalTicks, parallelEntityTicks, sequentialEntityTicks, parallelExplosions,
-            parallelExposures, workerErrors, timeoutTrips,
+            parallelExposures, workerErrors, timeoutTrips, chunkLookupErrors,
             explosionNanos, timedExplosions
         }) {
             counter.set(0L);
@@ -92,6 +93,7 @@ public final class TickMetrics {
 
     public void incWorkerErrors() { workerErrors.incrementAndGet(); }
     public void incTimeoutTrips() { timeoutTrips.incrementAndGet(); }
+    public void incChunkLookupErrors() { chunkLookupErrors.incrementAndGet(); }
 
     public void addExplosionNanos(long nanos) {
         explosionNanos.addAndGet(nanos);
@@ -110,6 +112,7 @@ public final class TickMetrics {
     public long getParallelExposures() { return parallelExposures.get(); }
     public long getWorkerErrors() { return workerErrors.get(); }
     public long getTimeoutTrips() { return timeoutTrips.get(); }
+    public long getChunkLookupErrors() { return chunkLookupErrors.get(); }
 
     /** Percentage of entity ticks that ran on workers, 0 when nothing has ticked. */
     public double parallelEntityShare() {

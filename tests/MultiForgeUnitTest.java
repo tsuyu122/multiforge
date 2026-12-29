@@ -174,8 +174,11 @@ public final class MultiForgeUnitTest {
         m.addSequentialEntityTicks(3L);
         assertTrue(Math.abs(m.parallelEntityShare() - 25.0) < 0.001, "parallel share should be 25%");
         m.incWorkerErrors();
+        m.incChunkLookupErrors();
+        assertTrue(m.getChunkLookupErrors() == 1L && m.getWorkerErrors() == 1L, "error counters");
         m.reset();
-        assertTrue(m.getWorkerErrors() == 0L && m.snapshot().totalTicks == 0L, "reset left data behind");
+        assertTrue(m.getWorkerErrors() == 0L && m.getChunkLookupErrors() == 0L && m.snapshot().totalTicks == 0L,
+            "reset left data behind");
         System.out.println("[PASS] testMetricsWindow");
     }
 

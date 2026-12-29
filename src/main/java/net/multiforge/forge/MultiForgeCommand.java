@@ -58,7 +58,7 @@ public final class MultiForgeCommand {
         )), false);
 
         source.func_197030_a(new StringTextComponent(String.format(
-            "[MultiForge] ParallelEntities=%d (%.1f%%) | SeqEntities=%d | ParallelBlockEntities=%d | ParallelExplosions=%d (avg %.2f ms) | WorkerErrors=%d | TimeoutTrips=%d | Handoffs=%d | ContendedLocks=%d",
+            "[MultiForge] ParallelEntities=%d (%.1f%%) | SeqEntities=%d | ParallelBlockEntities=%d | ParallelExplosions=%d (avg %.2f ms) | WorkerErrors=%d | ChunkLookupErrors=%d | TimeoutTrips=%d | Handoffs=%d | ContendedLocks=%d",
             m.getParallelEntityTicks(),
             m.parallelEntityShare(),
             m.getSequentialEntityTicks(),
@@ -66,6 +66,7 @@ public final class MultiForgeCommand {
             m.getParallelExplosions(),
             m.averageExplosionMs(),
             m.getWorkerErrors(),
+            m.getChunkLookupErrors(),
             m.getTimeoutTrips(),
             net.multiforge.core.scheduler.ZoneGuard.get().handoffs.get(),
             net.multiforge.core.scheduler.ZoneGuard.get().contendedLocks.get()

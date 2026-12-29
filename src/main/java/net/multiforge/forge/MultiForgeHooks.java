@@ -12,6 +12,7 @@ import java.util.Map;
 import java.util.Set;
 import java.util.concurrent.ConcurrentHashMap;
 import java.util.concurrent.ConcurrentLinkedQueue;
+import java.util.concurrent.atomic.AtomicBoolean;
 import java.util.function.BooleanSupplier;
 import java.util.function.Consumer;
 import net.minecraft.entity.Entity;
@@ -104,6 +105,7 @@ public final class MultiForgeHooks {
     private static final Map<ServerWorld, EntityBuffer> WORLD_BUFFERS =
         Collections.synchronizedMap(new IdentityHashMap<>());
     private static final ThreadLocal<IChunk> FAST_PATH_RESULT = new ThreadLocal<>();
+    private static final AtomicBoolean CHUNK_LOOKUP_ERROR_LOGGED = new AtomicBoolean();
     private static final ThreadLocal<Boolean> BYPASS_BUFFER = ThreadLocal.withInitial(() -> Boolean.FALSE);
 
     private MultiForgeHooks() {
@@ -243,7 +245,12 @@ public final class MultiForgeHooks {
                 return true;
             }
         } catch (Throwable t) {
-            LOGGER.warn("[MultiForge] Worker chunk lookup failed: {}", t.toString());
+            // Falls through to the slow path. This can run very often, so log only the first one.
+            MultiForgeEngine.get().metrics().incChunkLookupErrors();
+            if (CHUNK_LOOKUP_ERROR_LOGGED.compareAndSet(false, true)) {
+                LOGGER.warn("[MultiForge] Worker chunk lookup failed; later failures are only counted "
+                    + "(ChunkLookupErrors in /multiforge status)", t);
+            }
         }
         if (ZoneGuard.inZone()) {
             // Not loaded: only the server thread can load it, with the other zones parked.

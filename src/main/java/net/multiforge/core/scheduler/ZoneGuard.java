@@ -229,6 +229,9 @@ public final class ZoneGuard {
         if (request.error instanceof Error) {
             throw (Error) request.error;
         }
+        if (request.error != null) {
+            throw new IllegalStateException("Server thread task failed", request.error);
+        }
         return (T) request.result;
     }
 

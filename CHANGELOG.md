@@ -6,34 +6,48 @@ The format follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/), and
 
 ## [Unreleased]
 
+## [2.0.0-alpha.2] - 2026-12-29
+
+Pre-release for 1.16.5, 1.18.2, 1.20.1 and 1.21.1.
+
+**Note: the alpha.1 ports did not build.** At the `v2.0.0-alpha.1` tag the 1.18.2, 1.20.1 and 1.21.1 projects do not compile. The jars attached to that release were replaced by hand with later builds, so they do not match the tag. Use alpha.2.
+
+### Added
+
+- 1.18.2, 1.20.1 and 1.21.1: vanilla entities tick in parallel zones, with a game test that measures it.
+- `ChunkLookupErrors` counter in `/multiforge status` on 1.16.5.
+
 ### Fixed
 
+- The 1.18.2, 1.20.1 and 1.21.1 builds, broken by the removal of the region tree.
+- A crash with connected players: zones corrupted the village (point of interest) index.
+- Vanilla entities touching a mod's block tick on the server thread, so the block's code is not run by a worker (found with Create's depots).
+- Deaths run on the server thread, so other mods' death events are not called on a worker.
+- The mod-block check could make the server thread wait for a chunk to load.
 - MultiForge stays off when Sable (Create Aeronautics) or Valkyrien Skies is installed. With Sable the server hung.
+- 1.16.5: the server did not boot because the physics mod check used `ModList` before it was ready.
 
 ### Changed
 
+- A player's view of the entities is redone after moving a few blocks instead of on every movement packet (`trackingStepBlocks`).
+- 1.16.5: scheduled ticks are found by chunk when a chunk is saved or unloaded, instead of walking every pending tick.
 - 1.16.5: less overhead of the mod's own in the entity lists and in the worker-thread check. 40 players and 500 mobs per area on a Xeon E5-2699 v3: median tick 53.1 to 50.1 ms (three alternating pairs). No change to how long the server lasts with 40 players exploring.
+- 1.16.5: a failed chunk lookup on a worker is logged once and then only counted.
+- README shortened; measurements moved to `docs/BENCHMARKS.md`; load test scripts moved to `tools/loadtest/`.
 
 ### Known issues
 
-- Under a load that keeps growing (40 players, mobs summoned faster than they die) the server is stopped by the watchdog: the faster server collects more entities. Unmodified Forge 1.16.5 survived the same scene. Details in the README.
+- Under a load that keeps growing (40 players, mobs summoned faster than they die) the server is stopped by the watchdog: the faster server collects more entities. Unmodified Forge 1.16.5 survived the same scene. See `docs/BENCHMARKS.md`.
 
 ## [2.0.0-alpha.1] - 2026-12-27
 
-Pre-release for 1.16.5, 1.18.2, 1.20.1 and 1.21.1.
+Pre-release. The tagged source builds for 1.16.5 only (see the note under alpha.2).
 
 - Vanilla entities and mob AI tick in parallel, zone by zone; on by default.
 - Replaced the spatial region tree and its timeout circuit breaker with a zone grid and a single world lock with server-thread hand-off.
 - Parallel work is skipped when its measured cost is too low to pay off.
 - Optional parallel vanilla block entities, off by default.
 - Load test with scripted players and optional modpack (`tests/zone_bench.py`).
-- 1.18.2, 1.20.1 and 1.21.1: vanilla entities tick in parallel zones, with a game test that measures it.
-- 1.16.5: scheduled ticks are found by chunk when a chunk is saved or unloaded, instead of walking every pending tick.
-- Fixed: the mod-block check could make the server thread wait for a chunk to load.
-- Vanilla entities touching a mod's block tick on the server thread, so the block's code is not run by a worker (found with Create's depots).
-- Deaths run on the server thread, so other mods' death events are not called on a worker.
-- Fixed a crash with connected players: zones corrupted the village (point of interest) index.
-- A player's view of the entities is redone after moving a few blocks instead of on every movement packet (`trackingStepBlocks`).
 
 ## [1.10.0] - 2026-12-24
 

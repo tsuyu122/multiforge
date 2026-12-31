@@ -6,7 +6,7 @@ Server-only Forge/NeoForge mod that spreads part of the server tick over several
 
 **2.0.0-alpha.2, a pre-release. Back up your world.**
 
-The world is cut into small square zones, and zones that don't touch tick their vanilla mobs, animals, items and projectiles at the same time. Modded entities and machines stay on the server thread. Long sessions under growing load are not stable (see [Limitations](#limitations)). The last stable release is 1.10.0, which parallelizes explosions and leaves parallel entities off by default.
+The world is cut into small square zones, and zones that don't touch tick their vanilla mobs, animals, items and projectiles at the same time. Modded entities and machines stay on the server thread. Long sessions under growing load are not stable (see [Limitations](#limitations)). The previous release, 1.10.0, parallelizes explosions and leaves parallel entities off by default.
 
 ## Supported versions
 
